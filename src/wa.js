@@ -1,0 +1,120 @@
+// WhatsApp RPG entrypoint (Development Phase 1).
+//
+// Start:  npm run wa          (after setting the environment variables below)
+//
+// Required env:
+//   PAIR_KEY            >= 16 chars. Protects the pairing page. Generate one:
+//                       node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
+// Optional env:
+//   PORT                Default 3000. The pairing page and /health are served here.
+//   GENERAL_GROUP_JID   The General Group JID (ends in @g.us). Until this is set, the bot logs the JID
+//                       of the first group it sees so you can copy it; other groups are ignored.
+//   DATA_DIR            Default ./data. Holds state.json (game) and wa-session.sqlite (WhatsApp link).
+//   TURSO_URL/TURSO_TOKEN  Optional durable mirror. Use a DATABASE SEPARATE from any other bot: keys are
+//                       prefixed 'rpg-' but never share a database with another WhatsApp bot.
+//                       Without them, state lives only on this disk.
+//   SEA1_INVITE_LINK / SEA2_INVITE_LINK  Sea invite links (placeholders are used when unset).
+//
+// Run exactly ONE replica. Two processes on one WhatsApp session evict each other.
+
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createGame } from './game.js';
+import { createJsonStore } from './platform/store.js';
+import { openSession } from './platform/wa/session.js';
+import { createPairServer } from './platform/wa/pairServer.js';
+import { createWaAdapter } from './platform/wa/adapter.js';
+import { createStore, createFileMirror, restoreIfMissing } from './platform/wa/store.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const log = (m) => console.log(new Date().toISOString() + ' ' + m);
+
+const PORT = Number(process.env.PORT || 3000);
+const PAIR_KEY = process.env.PAIR_KEY || '';
+const DATA_DIR = path.resolve(root, process.env.DATA_DIR || 'data');
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const SESSION_DB = path.join(DATA_DIR, 'wa-session.sqlite');
+let generalJid = process.env.GENERAL_GROUP_JID || null;
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// ---- durable mirror (optional) ----
+const durable = process.env.TURSO_URL && process.env.TURSO_TOKEN
+  ? createStore({ tursoUrl: process.env.TURSO_URL, tursoToken: process.env.TURSO_TOKEN, log })
+  : null;
+if (durable) {
+  await durable.init();
+  await restoreIfMissing(durable, 'rpg-game-state', STATE_FILE, log);
+  await restoreIfMissing(durable, 'rpg-wa-session', SESSION_DB, log);
+  await restoreIfMissing(durable, 'rpg-wa-session-wal', SESSION_DB + '-wal', log);
+} else {
+  log('[boot] no TURSO_URL/TURSO_TOKEN: state and session live on this disk only (lost on an ephemeral host)');
+}
+const stateMirror = durable ? createFileMirror(durable, 'rpg-game-state', { filePath: STATE_FILE, log }) : null;
+const sessionMirror = durable
+  ? createFileMirror(durable, 'rpg-wa-session', { filePath: SESSION_DB, sidecar: { path: SESSION_DB + '-wal', key: 'rpg-wa-session-wal' }, log })
+  : null;
+
+// ---- game ----
+const jsonStore = createJsonStore(STATE_FILE);
+const game = createGame({
+  store: {
+    load: () => jsonStore.load(),
+    save: (s) => { jsonStore.save(s); if (stateMirror) stateMirror.schedule(); },
+  },
+  env: process.env,
+});
+
+// ---- WhatsApp ----
+let session = null;
+const adapter = createWaAdapter({
+  getSock: () => (session ? session.sock : null),
+  game,
+  getGeneralJid: () => generalJid,
+  assetRoot: root,
+  log,
+});
+
+const origOnUpsert = adapter.onUpsert;
+const onMessage = (msg, type) => {
+  if (!generalJid && msg && msg.key && String(msg.key.remoteJid || '').endsWith('@g.us')) {
+    log('[wa] group seen: ' + msg.key.remoteJid + ' — set GENERAL_GROUP_JID to this value to enable the General Group');
+  }
+  return origOnUpsert(msg, type);
+};
+
+// ---- pairing page + health ----
+const pair = createPairServer({
+  key: PAIR_KEY,
+  log,
+  healthExtra: () => {
+    const c = adapter.stats;
+    return 'general=' + (generalJid ? 'set' : 'unset') + ' rx=' + c.rx + ' tx=' + c.tx + ' txErr=' + c.txErr
+      + ' ignored=' + c.ignored + (stateMirror ? ' mirrorFails=' + stateMirror.stats().failures : '');
+  },
+});
+await pair.listen(PORT);
+
+session = await openSession({
+  dbPath: SESSION_DB,
+  log,
+  onQr: () => {},
+  onStatus: (s, info) => {
+    log('[wa] status: ' + s + (info && info.fatal ? ' (' + info.fatal + ')' : ''));
+  },
+  onPersist: () => { if (sessionMirror) sessionMirror.schedule(); },
+  onReady: () => { log('[wa] ready. General Group: ' + (generalJid || 'NOT SET')); },
+  onFatal: (code, label) => log('[wa] fatal session event: ' + label),
+  onMessage,
+});
+pair.attach(session);
+
+setInterval(() => adapter.tick(), 10000);
+
+process.on('SIGTERM', async () => {
+  log('[boot] SIGTERM: flushing');
+  try { if (stateMirror) await stateMirror.flush(); if (sessionMirror) await sessionMirror.flush(); } catch (e) { /* best effort */ }
+  try { await session.close(); } catch (e) { /* ignore */ }
+  process.exit(0);
+});

@@ -1,0 +1,75 @@
+// Player model and profile views. Pure functions, no I/O.
+import { RULES } from '../content/rules.js';
+import { expToNextLevel } from './levels.js';
+import { STARTER_BY_FACTION } from '../content/islands.js';
+
+export function createPlayer({ id, name, faction, now, starterQuestId }) {
+  const start = STARTER_BY_FACTION[faction];
+  if (!start) throw new Error(`unknown faction: ${faction}`);
+  return {
+    id,
+    name,
+    faction,
+    level: RULES.START_LEVEL,
+    exp: 0,
+    beli: RULES.START_BELI,
+    statPoints: 0,
+    stats: { melee: 0, defense: 0, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
+    owned: { cutlass: false, dinghy: false },
+    location: start,
+    visited: [start],
+    home: null,
+    quest: starterQuestId ? { id: starterQuestId, progress: 0 } : null,   // research §B.3: pre-activated on first join
+    completedQuests: [],
+    bossRespawn: {},          // bossId -> ms timestamp when it can be fought again
+    discoveries: [],
+    keyOwned: false,
+    seaGate: { gateBossDefeated: false, captainUnlocked: false },
+    unlockedSeas: [1],
+    travel: null,             // { to, arriveAt }
+    menu: null,               // { kind, options: [{ key, label }] }
+    tutorial: { kills: 0, questsCompleted: 0, statSpent: 0, shopped: false, travelled: false },
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function maxEnergy(p) {
+  return RULES.START_ENERGY + RULES.ENERGY_PER_MELEE_POINT * p.stats.melee;
+}
+export function maxHp(p) {
+  return RULES.START_HP + RULES.HP_PER_DEFENSE_POINT * p.stats.defense;
+}
+export function statRows(p) {
+  return [
+    { key: 'melee', label: 'Melee', value: p.stats.melee, open: true },
+    { key: 'defense', label: 'Defense', value: p.stats.defense, open: true },
+    { key: 'sword', label: 'Sword', value: p.stats.sword, open: p.owned.cutlass, reason: 'Buy a Cutlass at a Sword Dealer to open this row' },
+    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Not in Phase 1 (gun items are not yet implemented)' },
+    { key: 'blox_fruit', label: 'Blox Fruit', value: null, open: false, reason: 'Opens when you eat a Devil Fruit — fruits are Development Phase 2+' },
+  ];
+}
+
+// Full private profile (only for the owner).
+export function ownProfileLines(p) {
+  const need = expToNextLevel(p.level);
+  return [
+    `🏴 ${p.name} (${p.faction === 'pirate' ? 'Pirate' : 'Marine'})`,
+    `Level ${p.level}/${RULES.FIRST_SEA_LEVEL_CAP} · EXP ${p.exp}/${need} to next level`,
+    `Beli: $${p.beli} · Stat points: ${p.statPoints}`,
+    `HP ${maxHp(p)} · Energy ${maxEnergy(p)}`,
+    `Stats: Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword (locked)'),
+    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'} · Location: ${p.location}`,
+  ];
+}
+
+// Public inspection: only fields in RULES.PUBLIC_PROFILE_FIELDS. No Beli, quest, home or location.
+export function publicProfileLines(p) {
+  const lines = [
+    `🏴 ${p.name} (${p.faction === 'pirate' ? 'Pirate' : 'Marine'})`,
+    `Level ${p.level}`,
+    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1'}`,
+    `Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ''),
+  ];
+  return lines;
+}

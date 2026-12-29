@@ -1,0 +1,169 @@
+// WhatsApp adapter for the game core. Written for this game; it is not the soul-gacha adapter.
+//
+// Inbound:  Baileys 'messages.upsert' message  ->  { channel, senderId, text, chatJid }  ->  game.handle()
+//   - group JID === GENERAL_GROUP_JID   -> channel 'general' (only !start, !help, !profile <name> work there)
+//   - any other group                   -> ignored
+//   - private chat (@s.whatsapp.net / @lid) -> channel 'dm'
+//   - status broadcasts, newsletters, own messages, and non-'notify' upserts -> ignored
+// Outbound: game outputs  ->  { to, channel, text, image?, caption? }  ->  Baileys sendMessage
+//   - sends are queued per chat, spaced by SEND_GAP_MS, and each send is raced against a timeout
+//   - redelivered inbound messages (same message id) are processed once
+//
+// Player identity: Baileys 7 can report a LID (<id>@lid) instead of a phone JID. When the message
+// carries the alternate phone JID (participantAlt / remoteJidAlt) we use that, so one player keeps one
+// id across the General Group and private chat. UNVERIFIED on a live account; see the test checklist.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const SEND_GAP_MS = 450;
+export const SEND_TIMEOUT_MS = 25000;
+const DEDUPE_TTL_MS = 10 * 60 * 1000;
+
+const isPrivateJid = (j) => typeof j === 'string' && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid'));
+
+export function textOf(m) {
+  const c = (m && m.message) || {};
+  return String(
+    c.conversation
+    || (c.extendedTextMessage && c.extendedTextMessage.text)
+    || (c.imageMessage && c.imageMessage.caption)
+    || ''
+  ).trim();
+}
+
+// Prefer the phone-number JID when Baileys supplies it, so the same person keeps one id.
+export function canonicalId(jid, alt) {
+  if (alt && alt.endsWith('@s.whatsapp.net')) return alt;
+  return jid;
+}
+
+/** Turn a raw Baileys message into a game input, or null when it should be ignored. */
+export function parseInbound(msg, generalJid) {
+  if (!msg || !msg.message || !msg.key) return null;
+  if (msg.key.fromMe) return null;
+  const jid = msg.key.remoteJid;
+  if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return null;
+  const text = textOf(msg);
+  if (!text) return null;
+
+  if (jid.endsWith('@g.us')) {
+    if (!generalJid || jid !== generalJid) return null; // other groups: not ours
+    const senderId = canonicalId(msg.key.participant, msg.key.participantAlt);
+    if (!senderId) return null;
+    return { channel: 'general', senderId, text, chatJid: jid, msgId: msg.key.id };
+  }
+  if (isPrivateJid(jid)) {
+    const senderId = canonicalId(jid, msg.key.remoteJidAlt);
+    return { channel: 'dm', senderId, text, chatJid: jid, msgId: msg.key.id };
+  }
+  return null;
+}
+
+/** Map a game output to the chat it should be sent to. */
+export function destinationOf(out, generalJid) {
+  if (out.channel === 'general') return generalJid;
+  return out.to;
+}
+
+/**
+ * @param {object} opts
+ * @param {() => object} opts.getSock   Returns the live Baileys socket (or null while reconnecting).
+ * @param {object} opts.game            createGame() result: { handle, tick }.
+ * @param {() => string|null} opts.getGeneralJid  Returns the General Group JID (e.g. 123456789@g.us).
+ * @param {string} [opts.assetRoot]     Folder that image paths are relative to.
+ * @param {function} [opts.log]
+ */
+export function createWaAdapter(opts) {
+  const log = opts.log || (() => {});
+  const getSock = opts.getSock;
+  const generalOf = () => (typeof opts.getGeneralJid === 'function' ? opts.getGeneralJid() : null) || null;
+  const assetRoot = opts.assetRoot || process.cwd();
+  const seen = new Map();   // msgId -> expiry
+  const queues = new Map(); // chatJid -> promise chain
+  const stats = { rx: 0, ignored: 0, tx: 0, txErr: 0, lastError: null };
+
+  function withTimeout(p, ms) {
+    let timer;
+    const t = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('send timed out')), ms); });
+    return Promise.race([p, t]).finally(() => clearTimeout(timer));
+  }
+
+  function enqueue(chatJid, job) {
+    const prev = queues.get(chatJid) || Promise.resolve();
+    const next = prev
+      .then(() => new Promise((r) => setTimeout(r, opts.sendGapMs ?? SEND_GAP_MS)))
+      .then(job)
+      .catch((e) => { stats.txErr += 1; stats.lastError = String(e && e.message || e); log('[wa] send failed: ' + stats.lastError); });
+    queues.set(chatJid, next);
+    next.finally(() => { if (queues.get(chatJid) === next) queues.delete(chatJid); });
+    return next;
+  }
+
+  async function sendOne(out) {
+    const sock = getSock();
+    if (!sock) throw new Error('socket is down');
+    const jid = destinationOf(out, generalOf());
+    if (!jid) throw new Error('no destination for output');
+    let content;
+    if (out.image) {
+      const file = path.resolve(assetRoot, out.image);
+      if (fs.existsSync(file)) {
+        content = { image: fs.readFileSync(file), caption: out.caption || undefined };
+      } else {
+        log('[wa] image missing: ' + out.image + ' (sending text only)');
+      }
+    }
+    if (!content) {
+      const body = out.text || out.caption;
+      if (!body) return;
+      content = { text: body };
+    }
+    await withTimeout(sock.sendMessage(jid, content), opts.sendTimeoutMs || SEND_TIMEOUT_MS);
+    stats.tx += 1;
+  }
+
+  function deliver(outs) {
+    for (const out of outs || []) {
+      const chat = destinationOf(out, generalOf());
+      if (!chat) continue;
+      // Image first (when present) then text, both in order for this chat.
+      enqueue(chat, () => sendOne(out));
+    }
+  }
+
+  function pruneSeen(now) {
+    for (const [k, exp] of seen) if (exp < now) seen.delete(k);
+  }
+
+  /** Called for every Baileys messages.upsert entry. */
+  async function onUpsert(msg, type) {
+    if (type && type !== 'notify') return; // history / append sync is not a player command
+    stats.rx += 1;
+    const now = Date.now();
+    pruneSeen(now);
+    const input = parseInbound(msg, generalOf());
+    if (!input) { stats.ignored += 1; return; }
+    if (input.msgId) {
+      if (seen.has(input.msgId)) return;
+      seen.set(input.msgId, now + DEDUPE_TTL_MS);
+    }
+    let outs;
+    try {
+      outs = opts.game.handle({ channel: input.channel, senderId: input.senderId, text: input.text });
+    } catch (e) {
+      stats.lastError = String(e && e.message || e);
+      log('[wa] game error: ' + stats.lastError);
+      outs = [{ to: input.senderId, channel: input.channel === 'general' ? 'general' : 'dm',
+        text: 'Something went wrong on our side. Please try again in a moment.' }];
+    }
+    deliver(outs);
+  }
+
+  /** Arrival notices for finished voyages. Call on an interval. */
+  function tick() {
+    deliver(opts.game.tick());
+  }
+
+  return { onUpsert, tick, deliver, stats, _queues: queues };
+}
