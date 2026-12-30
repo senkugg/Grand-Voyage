@@ -7,6 +7,7 @@ import { SANS_16_WHITE } from '@jimp/plugin-print/fonts';
 
 const STATE = {
   current: { ring: [245, 197, 66], label: 'You are here' },
+  next: { ring: [255, 120, 40], label: 'Next island' },
   visited: { ring: [120, 220, 90], label: 'Visited' },
   charted: { ring: [255, 255, 255], label: 'Charted' },
 };
@@ -177,7 +178,7 @@ export async function renderMapPng(view, outDir, opts = {}) {
   const legendTop = Math.round(72 * s);
   for (let y = legendTop - 12; y < legendTop + 72 * s; y++) for (let x = frame + 8; x < 200 * s; x++) blend(data, W, H, x, y, [30, 60, 40], 0.7);
   let ly = legendTop;
-  for (const key of ['current', 'visited', 'charted']) {
+  for (const key of ['current', 'next', 'visited', 'charted']) {
     const st = STATE[key];
     disc(data, W, H, 40 * s, ly + 10, 8 * s, st.ring, 1);
     img.print({ font, x: Math.round(56 * s), y: ly, text: st.label });
