@@ -109,3 +109,40 @@ test('The Saw is a Middle Town boss challenge at Lv 100 (research §D.1); too st
   say(game, 'u1', '!island');
   assert.match(text([pick(game, 'u1', 'boss:saw')]), /Defeated by The Saw \(Lv 100\)/);
 });
+
+test('compass points to the next charted island for the player level (research: Blox Fruits compass rule)', () => {
+  const { game } = makeGame();
+  register(game, 'u1', '1');
+  assert.match(text(say(game, 'u1', '!compass')), /suits your level/);
+  setup(game, 'u1', { level: 12 });
+  assert.match(text(say(game, 'u1', '!compass')), /Next suitable island: Verdant Reach|Rustwater Cove/);
+  game.state.players.u1.discovered = ['pirate_start'];
+  assert.match(text(say(game, 'u1', '!compass')), /Rustwater Cove/);
+});
+
+test('compass never suggests an uncharted island (discovery)', () => {
+  const { game } = makeGame();
+  register(game, 'u1', '1');
+  setup(game, 'u1', { level: 300 });
+  assert.doesNotMatch(text(say(game, 'u1', '!compass')), /Magma|Cindervale|Crystal Fountain/);
+});
+
+test('no Home Point anywhere in the First Sea (research: NPC removed in Update 30; owner decision)', () => {
+  const { game } = makeGame();
+  register(game, 'u1', '2');
+  setup(game, 'u1', { level: 30, dinghy: true, location: 'marine_start' });
+  assert.doesNotMatch(text(say(game, 'u1', '!home')), /Home Point/);
+  say(game, 'u1', '!island');
+  assert.ok(!game.state.players.u1.menu.options.some((o) => /home/i.test(o.key)));
+});
+
+test('after a hunt the player gets a short what-next menu (hunt again / Quest Giver / back), not the full island list', () => {
+  const { game } = makeGame();
+  register(game, 'u1', '1');
+  acceptFromGiver(game, 'u1', 'pirate_bandits');
+  const out = huntOnce(game, 'u1');
+  assert.match(out, /What next\?/);
+  assert.doesNotMatch(out, /Sword Dealer/);
+  const keys = game.state.players.u1.menu.options.map((o) => o.key);
+  assert.deepEqual(keys, ['hunt:1', 'npc:quest', 'back']);
+});

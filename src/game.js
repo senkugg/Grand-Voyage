@@ -5,7 +5,7 @@ import { QUESTS, BOSSES, ENEMIES, ENEMIES_ON } from './content/quests.js';
 import { RULES } from './content/rules.js';
 import { addExp, expToNextLevel } from './engine/levels.js';
 import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy, maxHp } from './engine/player.js';
-import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, homeAvailable, seaGateStatus, islandName } from './engine/world.js';
+import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, seaGateStatus, compassIsland, islandName } from './engine/world.js';
 import { inviteFor, AccessError } from './platform/invites.js';
 import { dm, general, renderMenu } from './platform/messages.js';
 import { isOwner } from './platform/owner.js';
@@ -54,6 +54,24 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
 
   // An island is a place with people and activities. Every entry below is an NPC or a physical
   // location from the research — no generic "hunt ×5" or raw command shortcuts in the menu.
+  function compassLine(p) {
+    const id = compassIsland(p);
+    if (!id) return '\n🧭 Compass: chart more waters to find your next island.';
+    if (id === p.location) return '\n🧭 Compass: this island suits your level.';
+    return `\n🧭 Compass: ${ISLANDS[id].name} (Lv ${ISLANDS[id].band[0]}–${ISLANDS[id].band[1]})`;
+  }
+
+  // Short follow-up after a hunt: repeat the hunt, return to the Quest Giver, or step back to the island.
+  function huntFollowUp(p) {
+    const opts = [];
+    const q = p.quest ? QUESTS[p.quest.id] : null;
+    if (q && q.island === p.location && !q.isBoss) opts.push({ key: 'hunt:1', label: `Hunt again (${p.quest.progress}/${q.count})` });
+    const giver = questGiverOf(ISLANDS[p.location]);
+    if (giver) opts.push({ key: 'npc:quest', label: `Talk to ${giver}` });
+    opts.push({ key: 'back', label: 'Back to the island' });
+    return withMenu(p, 'hunt', 'What next?', opts);
+  }
+
   function islandMenu(p) {
     const isl = ISLANDS[p.location];
     const opts = [];
@@ -82,7 +100,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     opts.push({ key: 'stats', label: 'Check your stats' });
     opts.push({ key: 'profile', label: 'Check your profile' });
     opts.push({ key: 'map', label: 'Open the sea map' });
-    const header = `📍 ${isl.name} — Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n${isl.blurb}` : '');
+    const header = `📍 ${isl.name} — Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n${isl.blurb}` : '') + compassLine(p);
     return withMenu(p, 'island', header.trimEnd(), opts);
   }
 
@@ -153,7 +171,6 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       const opts = [];
       if (!p.owned.dinghy) opts.push({ key: 'shop:dinghy', label: 'Claim a free Dinghy' });
       opts.push({ key: 'travel', label: 'Look at the sailing chart' });
-      if (homeAvailable(p)) opts.push({ key: 'home', label: 'Home Point' });
       opts.push({ key: 'back', label: 'Step away' });
       return withMenu(p, 'npc', 'Boat Dealer: "Every captain needs a hull. Where will you sail?"', opts);
     }
@@ -179,14 +196,6 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     });
     opts.push({ key: 'back', label: 'Stay on this island' });
     return withMenu(p, 'travel', `Sailing chart — about ${RULES.TRAVEL_MINUTES} min per trip. Only charted waters are shown.`, opts);
-  }
-
-  function homeMenu(p) {
-    if (!homeAvailable(p)) return `Home Point is locked until Level ${RULES.HOME_POINT_LEVEL} (you are Level ${p.level}).`;
-    const opts = [{ key: 'home:set', label: `Set home here (${islandName(p.location)})` }];
-    if (p.home) opts.push({ key: 'home:recall', label: `Sail home to ${islandName(p.home)}` });
-    opts.push({ key: 'back', label: 'Back to island' });
-    return withMenu(p, 'home', 'Home Point', opts);
   }
 
   function statsMenu(p) {
@@ -447,13 +456,20 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     return [`Current objective: ${objective}`, `Contracts completed: ${t.questsCompleted ?? 0} · Enemies defeated: ${t.kills ?? 0}`].join('\n');
   }
 
+  function compassText(p) {
+    const id = compassIsland(p);
+    if (!id) return 'Your compass has no charted island yet. Buy a boat and sail to explore.';
+    if (id === p.location) return `🧭 ${ISLANDS[id].name} suits your level (Lv ${ISLANDS[id].band[0]}–${ISLANDS[id].band[1]}). Speak with the Quest Giver here.`;
+    return `🧭 Next suitable island: ${ISLANDS[id].name} (Lv ${ISLANDS[id].band[0]}–${ISLANDS[id].band[1]}). Sail there from the Boat Dealer.`;
+  }
+
   function helpText() {
     return [
       'Grand Seas — private-chat commands',
       '!island — people and places here · !map — charted waters',
       '!quest — active contract · !abandon — give it up',
       '!stats — stats and points · !spend <melee|defense|sword> <n>',
-      '!travel — sailing chart · !home — Home Point (Lv 30+)',
+      '!travel — sailing chart · !compass — suggested next island',
       '!sea — sea gate · !tutorial — your current objective',
       '!profile — your profile · !profile <name> — public profile',
       '!help — this list · reply to a menu with its number.',
@@ -479,7 +495,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
         else { const name = QUESTS[p.quest.id].name; p.quest = null; out.push(`Gave up: ${name}.`); }
         break;
       }
-      case 'hunt': out.push(hunt(p, Number(arg) || 1).join('\n'), islandMenu(p)); break;
+      case 'hunt': out.push(hunt(p, Number(arg) || 1).join('\n'), huntFollowUp(p)); break;
       case 'boss': out.push(challengeBoss(p, arg, now)); break;
       case 'shop':
         if (arg === 'cutlass') {
@@ -503,18 +519,6 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
         const r = canTravel(p, arg);
         if (!r.ok) out.push(r.reason);
         else { const s = startTravel(p, arg, now); out.push(`⛵ Sailing to ${islandName(arg)}. Arrival in ${RULES.TRAVEL_MINUTES} min.`); }
-        break;
-      }
-      case 'home': {
-        if (arg === 'set') { p.home = p.location; out.push(`🏠 Home Point set: ${islandName(p.location)}.`); break; }
-        if (arg !== 'recall') { out.push(homeMenu(p)); break; }
-        // falls through to recall
-      }
-      case 'recall': {
-        if (!p.home) out.push('Set a home first.');
-        else if (p.location === p.home) out.push('You are already home.');
-        else if (p.travel) out.push('You are already sailing.');
-        else { startTravel(p, p.home, now, { requireBoat: false }); out.push(`🏠 Recalling home to ${islandName(p.home)}. Arrival in ${RULES.TRAVEL_MINUTES} min.`); }
         break;
       }
       case 'gate': out.push(gateAction(p, arg, now)); break;
@@ -633,8 +637,8 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
         const [stat, num] = rest;
         return [dm(p.id, spend(p, (stat ?? '').toLowerCase(), Number(num ?? 1)))];
       }
+      case '!compass': return [dm(p.id, compassText(p))];
       case '!travel': case '!sail': return [dm(p.id, travelMenu(p))];
-      case '!home': return [dm(p.id, homeMenu(p))];
       case '!sea': return [dm(p.id, seaText(p))];
       case '!tutorial': return [dm(p.id, tutorialText(p))];
       case '!profile': return [dm(p.id, ownProfileLines(p).join('\n'))];

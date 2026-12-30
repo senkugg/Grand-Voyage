@@ -20,7 +20,6 @@ export function createPlayer({ id, name, faction, now }) {
     location: start,
     visited: [start],
     discovered: [start],      // only the starting island is charted at first; see world.revealAround
-    home: null,
     quest: null,              // quests begin with the island's Quest Giver NPC, never auto-activated
     completedQuests: [],
     bossRespawn: {},          // bossId -> ms timestamp when it can be fought again
@@ -67,7 +66,7 @@ export function ownProfileLines(p) {
   ];
 }
 
-// Public inspection: only fields in RULES.PUBLIC_PROFILE_FIELDS. No Beli, quest, home or location.
+// Public inspection: only fields in RULES.PUBLIC_PROFILE_FIELDS. No Beli, quest or location.
 export function publicProfileLines(p) {
   const lines = [
     `🏴 ${p.name} (${p.faction === 'pirate' ? 'Pirate' : 'Marine'})`,

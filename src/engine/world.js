@@ -1,4 +1,4 @@
-// World rules: travel, map visibility, home point and the sea gate.
+// World rules: travel, map visibility, the compass and the sea gate. (No Home Point in the First Sea — research: NPC removed in Update 30.)
 import { ISLANDS, MAP_ORDER } from '../content/islands.js';
 import { RULES } from '../content/rules.js';
 
@@ -81,6 +81,20 @@ export function revealAround(p) {
   return known;
 }
 
+// Compass (Blox Fruits: the compass points to the next suitable quest location by level).
+// Only charted quest islands are suggested: the one whose band holds your level; if none is charted
+// at that band, the highest charted quest island below your level. Null if nothing is charted.
+export function compassIsland(p) {
+  const questIslands = knownDestinations(p)
+    .map((id) => ISLANDS[id])
+    .filter((isl) => isl && isl.quests && isl.quests.length > 0);
+  const inBand = questIslands.find((isl) => p.level >= isl.band[0] && p.level <= isl.band[1]);
+  if (inBand) return inBand.id;
+  const below = questIslands.filter((isl) => isl.band[0] <= p.level)
+    .sort((a, b) => b.band[0] - a.band[0]);
+  return below.length ? below[0].id : null;
+}
+
 // Map view: charted islands show their name and band; uncharted ones stay mystery entries.
 export function mapLines(p) {
   const known = knownDestinations(p);
@@ -100,10 +114,6 @@ export function mapLines(p) {
   if (hidden) lines.push(`${hidden} uncharted island${hidden === 1 ? '' : 's'} — discover them by sailing.`);
   lines.push(p.unlockedSeas.includes(2) ? 'Sea 2 — unlocked' : 'Sea 2 — 🔒 locked');
   return lines;
-}
-
-export function homeAvailable(p) {
-  return p.level >= RULES.HOME_POINT_LEVEL;
 }
 
 // Sea gate state (Phase 1 §D.4). Steps:

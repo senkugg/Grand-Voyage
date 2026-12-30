@@ -90,22 +90,6 @@ test('map shows only charted islands, hides uncharted names, and Sea 2 as locked
   assert.match(m, /Sea 2 — 🔒 locked/);
 });
 
-test('Home Point is locked below Level 30 (negative) and works at Level 30', () => {
-  const { game, clock } = makeGame();
-  register(game, 'u1', '1');
-  assert.match(text(say(game, 'u1', '!home')), /locked until Level 30/);
-  setup(game, 'u1', { level: 30, dinghy: true, location: 'marine_start' });
-  say(game, 'u1', '!home');
-  assert.match(text([pick(game, 'u1', 'home:set')]), /Home Point set: Bastion Quay/);
-  setup(game, 'u1', { location: 'jungle' });
-  say(game, 'u1', '!home');
-  assert.match(text([pick(game, 'u1', 'home:recall')]), /Recalling home to Bastion Quay/);
-  clock.now += 4 * 60 * 1000;
-  const arr = game.tick();
-  assert.equal(game.state.players.u1.location, 'marine_start');
-  assert.match(arr[0].text, /arrived at Bastion Quay/);
-});
-
 test('Marine supply crate: found once, then refused (discovery)', () => {
   const { game } = makeGame();
   register(game, 'u2', '2');
