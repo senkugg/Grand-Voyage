@@ -153,10 +153,12 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   // Step 2 of the quest loop: speak to the Quest Giver, see active progress and available contracts.
-  function questGiverMenu(p) {
+  // The Quest Giver speaks and offers one job for the captain's level. Other jobs sit behind a quiet button.
+  function questGiverMenu(p, { all = false } = {}) {
     const isl = ISLANDS[p.location];
     const giver = questGiverOf(isl);
     if (!giver) return `${isl.name} has no Quest Giver.`;
+    const open = isl.quests.filter((qid) => p.level >= QUESTS[qid].level);
     const lines = [`*${giver}*`, '“Looking for work, captain?”'];
     const opts = [];
     if (p.quest) {
@@ -170,13 +172,16 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         lines.push(`Current contract is on ${islandName(q.island)}: ${q.name}.`);
       }
     }
-    let locked = 0;
-    for (const qid of isl.quests) {
-      const q = QUESTS[qid];
-      if (p.level < q.level) { locked += 1; continue; }
-      opts.push({ key: `inspect:${qid}`, label: q.name.replace(/ hunt$/i, '') });
+    const offered = open.length ? [open[open.length - 1]] : [];
+    const list = all ? open : offered;
+    if (!p.quest || QUESTS[p.quest.id].island !== p.location) {
+      if (!open.length) lines.push('“Come back when you are stronger, captain.”');
+      else if (!all) lines.push('“I have a job for you.”');
     }
-    if (locked) lines.push(`🔒 ${locked} contract${locked === 1 ? '' : 's'} need a higher level.`);
+    for (const qid of list) opts.push({ key: `inspect:${qid}`, label: QUESTS[qid].name.replace(/ hunt$/i, '') });
+    if (!all && open.length > 1) opts.push({ key: 'giver:all', label: 'Other jobs' });
+    const locked = isl.quests.length - open.length;
+    if (locked) lines.push(`🔒 ${locked} more ${locked === 1 ? 'job needs' : 'jobs need'} a higher level.`);
     opts.push({ key: 'back', label: 'Step away' });
     return withMenu(p, 'giver', lines.join('\n'), opts);
   }
@@ -253,10 +258,9 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   function statsMenu(p) {
-    const rows = statRows(p).map((r) => {
-      const val = r.open ? `${r.value}` : `🔒 ${r.reason}`;
-      return `${r.label}: ${val}`;
-    });
+    const rows = statRows(p).map((r) => (r.open
+      ? `▸ *${r.label}*  ${r.value}`
+      : `🔒 ${r.label} — _${r.reason}_`));
     const opts = [];
     if (p.statPoints > 0) {
       opts.push({ key: 'spend:melee:1', label: '+1 Melee' });
@@ -264,7 +268,8 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       if (p.owned.cutlass) opts.push({ key: 'spend:sword:1', label: '+1 Sword' });
     }
     opts.push({ key: 'back', label: 'Back to island' });
-    return withMenu(p, 'stats', `Stat points: ${p.statPoints}\n` + rows.join('\n'), opts);
+    const head = `📊 *Your stats*\n${p.statPoints > 0 ? `🟢 ${p.statPoints} point${p.statPoints === 1 ? '' : 's'} to spend` : 'No points to spend yet'}`;
+    return withMenu(p, 'stats', `${head}\n\n${rows.join('\n')}`, opts);
   }
 
   function discoveryLabel(d) {
@@ -665,7 +670,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const isl = ISLANDS[p.location];
     switch (kind) {
       case 'back': out.push(islandMenu(p)); break;
-      case 'giver': out.push(questGiverMenu(p)); break;
+      case 'giver': out.push(questGiverMenu(p, { all: arg === 'all' })); break;
       case 'npc': out.push(npcMenu(p, arg)); break;
       case 'inspect':
         if (p.tutorial.stage === 'arrive') p.tutorial.stage = 'inspect';
@@ -854,7 +859,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       }
       case '!compass': return [dm(p.id, withMenu(p, 'compass', compassText(p), [{ key: 'travel', label: 'Sailing' }, { key: 'back', label: 'My island' }]))];
       case '!travel': case '!sail': return [dm(p.id, travelMenu(p))];
-      case '!sea': return [dm(p.id, seaText(p))];
+      case '!sea': return [dm(p.id, withMenu(p, 'sea', seaText(p), [{ key: 'back', label: 'My island' }]))];
       case '!tutorial': {
         if (!p.tour || !p.tour.started) return startTour(p, { announce: false, where: channel === 'sea1' ? 'sea1' : 'dm' });
         if (p.tour.done) return [dm(p.id, 'You have finished the tour. Type !island to play.')];
@@ -862,7 +867,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       }
       case '!profile': return [dm(p.id, withMenu(p, 'profile', ownProfileLines(p).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
       case '!start': return [dm(p.id, 'You already have a captain. Type !profile.')];
-      case '!home': return [dm(p.id, 'There is no Home Point in the First Sea. Type !island to see where you are.')];
+      case '!home': return [dm(p.id, withMenu(p, 'home', 'There is no Home Point in the First Sea.', [{ key: 'back', label: 'My island' }]))];
       default: return [dm(p.id, `I don't know ${cmd} yet. Type !help to see what you can do.`)];
     }
   }
