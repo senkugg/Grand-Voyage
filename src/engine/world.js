@@ -116,12 +116,16 @@ export function mapLines(p) {
     if (!known.includes(id)) { hidden += 1; continue; }
     const inRange = p.level >= isl.band[0] && p.level <= isl.band[1];
     let status;
+    const target = compassTarget(p);
     if (id === p.location) status = '📍 you are here';
+    else if (target && target.charted && target.id === id) status = '➡️ next suitable island';
     else if (p.visited.includes(id)) status = 'visited';
     else status = 'charted';
     const rec = inRange ? ' ⭐ suits your level' : '';
     lines.push(`${isl.name} — Lv ${isl.band[0]}–${isl.band[1]} · ${status}${rec}`);
   }
+  const next = compassTarget(p);
+  if (next && !next.charted) lines.push('➡️ Next suitable island is not on your chart yet. Sail to a neighbouring island to chart it.');
   if (hidden) lines.push(`${hidden} uncharted island${hidden === 1 ? '' : 's'} — discover them by sailing.`);
   return lines;
 }
