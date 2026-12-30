@@ -1,0 +1,71 @@
+# Phase 3 — Character levels, EXP and stat allocation: condensed reference
+
+Research only. Nothing here is designed or implemented. Source IDs refer to the Phase 3 research report delivered by the owner. Blox Fruits is a design reference only; no names, stat labels or assets are reused in our game.
+
+Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** community wiki (one community = one source) · **MIR** mirrors of that wiki (never extra confirmation) · **LOW** low trust.
+
+⚠️ = uncertain or conflicting; collected in §7.
+
+## 1. Levels
+- One continuous level. The reference game runs 1 → 3,000: EXP grind to 2,800, then 200 levels from 40 one-time secrets (5 levels each) [S84][S83].
+- Per-level EXP requirement: **⌈2 × L^2.3 + 84⌉** to advance from level L (community-derived) [S80][S83]. Our code already uses this formula (`expToNextLevel`), so L1 = 86 in both.
+- The reference's cap changed many times across updates (300 → 3,000). Our First Sea cap is **700** (Phase 1) [S01].
+- Sea gates in the reference: Second Sea at 700, Third Sea at 1,500 [S93][S80].
+
+## 2. EXP sources (reference)
+- **Quests**: about one level each. Need 5–9 kills (usually 8) or one boss; minimum level to accept; one active at a time [S80][S94].
+- **Kills**: small EXP and money, worth more against enemies at or above your level [S80].
+- **Raid and event bosses**: direct levels with no EXP bar [S84][S83].
+- **Fishing**: 25% of current level per catch; prayer: 49% blessing chance (wiki-only, uncertain) [S80][S83] (§7.15).
+- **Boosts**: an EXP boost is always ×2 and stacks in duration only. Different-type bonuses multiply [S80] (conflict in a LOW source, §7.5).
+- **Low-level penalty**: threshold undocumented. Claims range from 50 to 200 levels below [S92][S91][S93] (§7.4).
+
+## 3. Level-up rules
+- **+3 stat points per level**, unchanged at every level [S80][S83]. Our code matches (`STAT_POINTS_PER_LEVEL = 3`).
+- Level-up restores health and energy when out of combat [S81].
+- Health and energy do **not** grow with level. They depend on stats only [S81][S85].
+
+## 4. Five stats (reference)
+| Stat | Effect per point | Our game |
+|---|---|---|
+| Melee | +0.5 fighting-style damage, +5 Energy | Energy: +5 per Melee point ✓ |
+| Defense | +5 Health | Health: +5 per Defense point ✓ |
+| Sword | +0.5 sword damage | Sword row, gated by Cutlass ✓ (Phase 1) |
+| Gun | +0.5 gun damage | Locked, not in Phase 1 |
+| Fruit | +0.5 fruit damage | Not in this version |
+
+- Health formula in the reference: **5 × (Defense + 19)**; Energy: **5 × (Melee + 19)**. Both start at 100 when the stat is 1 [S81][S85].
+- Our code: **Health = 100 + 5 × Defense**, **Energy = 100 + 5 × Melee**, with stats starting at 0. The two differ by 5 at the start (§7.16).
+- Each stat caps at the captain's level cap. In the reference, 9,000 points can max only three stats at 3,000 [S83][S86].
+
+## 5. Mastery (separate track)
+- Mastery is a per-item counter with cap 600, which unlocks moves [S83][S95]. Not in Phase 1; owner has not decided whether mastery is Phase 1 or later.
+- Mastery pays **automatic bonus stat points** into damage stats only (Sword, Gun, Fruit), above the normal cap [S83] (§7.10).
+
+## 6. Resets (reference)
+- Points return to the pool for full redistribution.
+- Reference methods: one-time codes, 2,500 fragments at a Second/Third Sea NPC, Robux [S86][S90][S78]. Our game has no fragments, no Robux and no codes yet.
+- Owner decision: no re-speccing decision made yet; note for the design stage.
+
+## 7. Uncertainties and conflicts (⚠️)
+1. Cumulative EXP subtotals in the reference do not follow its own formula (only the to-2,800 total matches) [S80].
+2. The reference lineage shows two different formula variants with no authority named [S83].
+3. "No official formula exists" comes from a LOW source only [S93].
+4. Low-level EXP penalty threshold: undocumented [S92][S91][S93].
+5. 2× boost stacking conflict: duration only (wiki) vs multiplicative (LOW) [S80][S93].
+6. Cap history conflicts (Update 28 vs Update 30) [S90][S84].
+7. Point total: 3 × level (8,400 / 9,000) vs points observed on level-up only (3 × (L−1)) [S85][S86].
+8. "Defense reduces damage" appears only in LOW sources. The wiki gives Defense HP only [S90][S81].
+9. "Blox Fruit gives Energy" is a LOW claim, contradicted by the wiki [S90][S85]. Rejected.
+10. Reset refund scope (mastery and trinket points) undocumented [S83].
+11. The reference cap briefly read 2,995 before the final secret [S83].
+12. Exact quest EXP values are not published [S80][S93].
+13. Percentage builds in LOW sources exceed the stat cap; not usable [S90].
+14. Accessory level and stat gates: some thresholds undocumented [S86][S82].
+15. Fishing and prayer rates are wiki-only [S80][S83].
+16. **Our health and energy base:** ours is 100 + 5 × stat (stats start at 0). The reference is 5 × (stat + 19), which gives 100 at 1. The difference is 5 at the start and is a choice in our code. Decide whether to match before Phase 3 builds (owner decision).
+
+## 8. Scope notes for Phase 3 (for the owner)
+- Our First Sea cap is 700 (Phase 1). The reference's 3,000 cap belongs to later Seas. Decide whether to keep 700 for now.
+- Mastery and the fist/fighting-style track are still undecided by the owner.
+- No Roblox-specific feature (Robux, Plokster fragments, codes) is planned for our game.
