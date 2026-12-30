@@ -31,7 +31,11 @@ function rig({ failOn = null } = {}) {
     log: (m) => logs.push(m),
     sendGapMs: 0,
   });
-  return { sent, sock, game, adapter, logs };
+  const drain = async () => {
+    for (let i = 0; i < 200 && adapter._queues.size; i++) await new Promise((r) => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  return { sent, sock, game, adapter, logs, drain };
 }
 
 test('combined faction card is one PNG built from the two configured files, cached', async () => {
@@ -47,15 +51,29 @@ test('combined faction card is one PNG built from the two configured files, cach
   assert.notEqual(fs.readFileSync(path.join(root, FACTION_ARTWORK.marine.path)).equals(png), true);
 });
 
+test('auto-detects .jpg/.jpeg replacements for the configured .png paths', async () => {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gv-art-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'assets'));
+    fs.copyFileSync(path.join(root, FACTION_ARTWORK.pirate.path), path.join(tmp, 'assets', 'faction-pirate.jpg'));
+    fs.copyFileSync(path.join(root, FACTION_ARTWORK.marine.path), path.join(tmp, 'assets', 'faction-marine.jpeg'));
+    const png = await composeFactionCard({ assetRoot: tmp });
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16), 1000);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('!start sends ONE WhatsApp native-flow interactiveMessage with header image and two tappable buttons', async () => {
-  const { adapter, sent } = rig();
+  const { adapter, sent, drain } = rig();
   const msg = {
     key: { remoteJid: GROUP, participant: '2348011111111@s.whatsapp.net', id: 'm1', fromMe: false },
     message: { conversation: '!start' },
   };
   await adapter.onUpsert(msg, 'notify');
-  // Wait for the per-chat send queue.
-  await new Promise((r) => setTimeout(r, 80));
+  await drain();
 
   assert.equal(sent.length, 1, 'one message, not three');
   assert.equal(sent[0].jid, GROUP);
@@ -134,12 +152,12 @@ test('full flow: welcome → card → button tap → captain name → registered
 });
 
 test('if interactive buttons are rejected, falls back honestly to the card + plain numbered text', async () => {
-  const { sent, adapter, logs } = rig({ failOn: (c) => !!c.replyButtons });
+  const { sent, adapter, logs, drain } = rig({ failOn: (c) => !!c.replyButtons });
   await adapter.onUpsert({
     key: { remoteJid: GROUP, participant: '2348033333333@s.whatsapp.net', id: 'm9', fromMe: false },
     message: { conversation: '!start' },
   }, 'notify');
-  await new Promise((r) => setTimeout(r, 80));
+  await drain();
 
   assert.equal(sent.length, 2);
   assert.ok(Buffer.isBuffer(sent[0].content.image), 'combined card still delivered');

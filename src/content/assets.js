@@ -1,6 +1,8 @@
 // Faction-selection artwork. The owner supplies final images; these paths are the only thing to change.
 // Both images are composed into ONE side-by-side visual (Pirates left, Marines right) at registration.
-// Supported: .png, .jpg, .jpeg. Keep one image per faction. Do not change the keys (pirate, marine).
+// Supported: .png, .jpg, .jpeg — the card auto-detects the same base name with any of these
+// extensions, so you can drop in faction-pirate.jpg / faction-marine.jpg without editing this file.
+// Keep one image per faction. Do not change the keys (pirate, marine).
 //
 // Current files are TEMPORARY PLACEHOLDERS. They are AI-generated, NOT approved as final artwork.
 export const FACTION_ARTWORK = {
