@@ -1,4 +1,4 @@
-// WhatsApp RPG entrypoint (Development Phase 1).
+// Grand Voyage entrypoint (Development Phase 1).
 //
 // Start:  npm run wa          (after setting the environment variables below)
 //

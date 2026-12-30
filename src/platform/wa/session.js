@@ -281,7 +281,7 @@ export async function openSession(opts = {}) {
     sock = makeWASocket({
       auth: authed,
       version,
-      browser: Browsers.ubuntu('WhatsApp RPG'), // reads as a normal linked WhatsApp Web session
+      browser: Browsers.ubuntu('Grand Voyage'), // reads as a normal linked WhatsApp Web session
       logger: pino({ level: 'silent' }),
       printQRInTerminal: false, // deprecated and a no-op in v7; the QR goes to the web page instead
       syncFullHistory: false,   // we need our own chats, not the phone's whole archive

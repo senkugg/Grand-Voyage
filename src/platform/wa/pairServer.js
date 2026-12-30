@@ -31,7 +31,7 @@ import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import QRCode from 'qrcode';
 
-const PAGE_TITLE = 'WhatsApp RPG — link WhatsApp';
+const PAGE_TITLE = 'Grand Voyage — link WhatsApp';
 
 function timingSafeEqualStr(a, b) {
   const ba = Buffer.from(String(a || ''));
@@ -220,7 +220,7 @@ export function createPairServer(opts = {}) {
       // a preview or a first click shows a text stub and the owner cannot see what was built.
       if (demo) { res.writeHead(302, { Location: '/pair' }); res.end(); return; }
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('WhatsApp RPG is running. The pairing page is at /pair?key=YOUR_PAIR_KEY\n');
+      res.end('Grand Voyage is running. The pairing page is at /pair?key=YOUR_PAIR_KEY\n');
       return;
     }
 

@@ -1,7 +1,7 @@
 {
-  "name": "whatsapp-rpg-game",
+  "name": "grand-voyage",
   "version": "0.1.0-dev1",
-  "description": "Original WhatsApp RPG. Development Phase 1: registration, factions, First Sea, quests, progression, travel, sea gate. Blox Fruits is the mechanics reference only.",
+  "description": "Original WhatsApp game, Grand Voyage. Development Phase 1: registration, factions, First Sea, quests, progression, travel, sea gate. Blox Fruits is the mechanics reference only.",
   "type": "module",
   "private": true,
   "engines": {

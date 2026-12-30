@@ -1,6 +1,6 @@
-# WhatsApp RPG — Development Phase 1
+# Grand Voyage — Development Phase 1
 
-Original WhatsApp RPG. Blox Fruits is the mechanics reference only. Island, NPC and enemy names are
+Original WhatsApp game, Grand Voyage. Blox Fruits is the mechanics reference only. Island, NPC and enemy names are
 PLACEHOLDERS pending owner approval. Not yet connected to a live WhatsApp account: see
 `WHATSAPP_SETUP_AND_TESTING.md` and `DEV_PHASE1_REPORT.md`.
 

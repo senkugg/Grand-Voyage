@@ -1,4 +1,4 @@
-# WhatsApp RPG — Setup, Limits and Testing Checklist (Development Phase 1)
+# Grand Voyage — Setup, Limits and Testing Checklist (Development Phase 1)
 
 Status: the WhatsApp adapter, entrypoint and pairing page are written and automated-tested against a
 fake socket. **They have NOT yet been connected to a live WhatsApp account or group.** Until the live

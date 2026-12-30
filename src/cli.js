@@ -23,7 +23,7 @@ const show = (outs) => {
   }
 };
 
-console.log(`WhatsApp RPG — local console (Development Phase 1). State: ${stateFile}`);
+console.log(`Grand Voyage — local console (Development Phase 1). State: ${stateFile}`);
 console.log(`Playing as "${me}". Type /as <name> to switch, /g <msg> for the General Group, /quit to exit.\n`);
 
 // Arrival timer: check every 10 seconds.
