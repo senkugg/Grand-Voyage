@@ -42,6 +42,10 @@ export const RULES = {
     { minutes: 60, price: 550 },
     { minutes: 120, price: 1000 },
   ],
+  // Limited stock so boosts cannot be spammed: each captain may buy this many per window; the window restarts on a fixed clock.
+  // PLACEHOLDERS (owner to confirm).
+  EXP_BOOST_STOCK_PER_WINDOW: 2,
+  EXP_BOOST_WINDOW_MINUTES: 360,
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.

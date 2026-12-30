@@ -247,10 +247,17 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         if (!short) opts.push({ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` });
       }
       // EXP boost: sold by time. Buying while one is active adds the minutes.
-      const left = boostLeft(p, clock());
+      const now = clock();
+      const left = boostLeft(p, now);
+      const stock = boostStock(p, now);
       body += `\n\n*EXP Boost* — ×${RULES.EXP_BOOST_MULTIPLIER} EXP for the time you buy.` + (left ? `\n⚡ Active: ${Math.ceil(left / MIN)} min left.` : '');
-      for (const o of RULES.EXP_BOOST_OPTIONS) {
-        if (p.beli >= o.price) opts.push({ key: `shop:boost:${o.minutes}`, label: `${o.minutes} min · $${o.price}` });
+      body += stock.left > 0
+        ? `\nStock: ${stock.left}/${RULES.EXP_BOOST_STOCK_PER_WINDOW} left · restocks in ${fmtWait(stock.resetsIn)}.`
+        : `\nSold out for now. Restocks in ${fmtWait(stock.resetsIn)}.`;
+      if (stock.left > 0) {
+        for (const o of RULES.EXP_BOOST_OPTIONS) {
+          if (p.beli >= o.price) opts.push({ key: `shop:boost:${o.minutes}`, label: `${o.minutes} min · $${o.price}` });
+        }
       }
       opts.push({ key: 'back', label: 'Back to island' });
       return withMenu(p, 'npc', head + body, opts);
@@ -338,6 +345,28 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   // EXP boost: time left in ms, and the EXP a gain actually produces.
   function boostLeft(p, now) { return Math.max(0, (p.expBoostUntil || 0) - now); }
   function boostedXp(p, xp) { return boostLeft(p, clock()) > 0 ? xp * RULES.EXP_BOOST_MULTIPLIER : xp; }
+
+  // Limited stock per captain per window, so boosts cannot be spammed.
+  const BOOST_WINDOW = RULES.EXP_BOOST_WINDOW_MINUTES * MIN;
+  const boostWindowId = (now) => Math.floor(now / BOOST_WINDOW);
+  function boostStock(p, now) {
+    const id = boostWindowId(now);
+    const bought = p.boostWindow === id ? (p.boostBought || 0) : 0;
+    return {
+      left: Math.max(0, RULES.EXP_BOOST_STOCK_PER_WINDOW - bought),
+      resetsIn: (id + 1) * BOOST_WINDOW - now,
+    };
+  }
+  function recordBoostPurchase(p, now) {
+    const id = boostWindowId(now);
+    if (p.boostWindow !== id) { p.boostWindow = id; p.boostBought = 0; }
+    p.boostBought = (p.boostBought || 0) + 1;
+  }
+  function fmtWait(ms) {
+    const h = Math.floor(ms / 3600000);
+    const m = Math.ceil((ms % 3600000) / 60000);
+    return h ? `${h}h ${m}m` : `${m}m`;
+  }
 
   function grant(p, { xp = 0, beli = 0 }) {
     const lines = [];
@@ -791,9 +820,11 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           const opt = RULES.EXP_BOOST_OPTIONS.find((o) => o.minutes === minutes);
           if (!isl.services.includes('sword')) out.push('No Sword Dealer here.');
           else if (!opt) out.push('That boost is not sold here.');
+          else if (boostStock(p, now).left <= 0) out.push(`Sold out for you. Boosts restock in ${fmtWait(boostStock(p, now).resetsIn)}.`);
           else if (p.beli < opt.price) out.push(`A ${minutes}-minute EXP boost costs $${opt.price}. You have $${p.beli}.`);
           else {
             p.beli -= opt.price;
+            recordBoostPurchase(p, now);
             p.expBoostUntil = Math.max(now, p.expBoostUntil || 0) + minutes * MIN;
             const total = Math.ceil(boostLeft(p, now) / MIN);
             out.push(`✅ EXP boost bought: ×${RULES.EXP_BOOST_MULTIPLIER} EXP, ${minutes} min for $${opt.price}. ${total} min left in total.`);

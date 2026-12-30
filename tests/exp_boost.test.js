@@ -81,3 +81,22 @@ test('no boost button without enough Beli, and nothing is charged', () => {
   assert.equal(p.expBoostUntil, 0);
   assert.equal(p.beli, 10);
 });
+
+test('each captain can buy 2 boosts per window; the third is sold out until restock', () => {
+  const { game, clock } = captainAtSwordDealer();
+  const p = game.state.players.u1;
+  p.beli = 50000;
+  pick(game, 'u1', 'npc:sword');
+  pick(game, 'u1', 'shop:boost:30');
+  const second = text([pick(game, 'u1', 'shop:boost:30')]);
+  // The second purchase re-shows the Sword Dealer, now sold out for this window.
+  assert.match(second, /Sold out for now/);
+  assert.ok(!p.menu.options.some((o) => o.key.startsWith('shop:boost')));
+  const beli = p.beli;
+  // Once the window restarts, stock comes back.
+  clock.now += 6 * 60 * MIN + MIN;
+  say(game, 'u1', '!island');
+  pick(game, 'u1', 'npc:sword');
+  assert.ok(p.menu.options.some((o) => o.key === 'shop:boost:30'));
+  assert.equal(p.beli, beli);
+});

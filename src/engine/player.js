@@ -19,6 +19,8 @@ export function createPlayer({ id, name, faction, now }) {
     owned: { cutlass: false, dinghy: false, sloop: false },
     mastery: { sword: 0 },
     expBoostUntil: 0,         // ms timestamp; EXP is doubled while now < this
+    boostWindow: -1,          // which stock window the purchase count belongs to
+    boostBought: 0,
     location: start,
     visited: [start],
     discovered: [start],      // only the starting island is charted at first; see world.revealAround
