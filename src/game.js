@@ -140,6 +140,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     }
     if (isl.services.includes('sword')) opts.push({ key: 'npc:sword', label: 'Sword Dealer' });
     if (isl.services.includes('dinghy')) opts.push({ key: 'npc:boat', label: 'Boat Dealer' });
+    if (isRecruitIsland(isl)) opts.push({ key: 'npc:recruit', label: recruiterLabel(p) });
     // Island bosses (Phase 1 §D.4) can be confronted on their island; quest bosses are also named in their contract.
     for (const b of Object.values(BOSSES)) {
       if (b.island === isl.id && !b.gate) {
@@ -230,7 +231,37 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return image ? { channel: 'dm', to: p.id, text, image } : dm(p.id, text);
   }
 
+  // Faction switch (Phase 2, identity only). Recruiters stand on the two starter islands and offer the OTHER faction.
+  // Free. Level, stats, Beli and owned items stay. Blocked while sailing. Bounty/Honor are PvP (Phase 15), not here.
+  function isRecruitIsland(isl) {
+    return isl.id === 'pirate_start' || isl.id === 'marine_start';
+  }
+  function otherFaction(p) {
+    return p.faction === 'pirate' ? 'marine' : 'pirate';
+  }
+  function recruiterLabel(p) {
+    return `${FACTION_LABEL[otherFaction(p)] === 'Marines' ? 'Marine' : 'Pirate'} Recruiter`;
+  }
+  function switchFaction(p) {
+    const to = otherFaction(p);
+    p.faction = to;
+    p.updatedAt = clock();
+    return `✅ You have joined the ${FACTION_LABEL[to]}. Your level, stats, Beli and items come with you.`;
+  }
+
   function npcMenu(p, kind) {
+    if (kind === 'recruit') {
+      const isl = ISLANDS[p.location];
+      if (!isRecruitIsland(isl)) return 'There is no recruiter here.';
+      const to = FACTION_LABEL[otherFaction(p)];
+      const head = `🚩 *${recruiterLabel(p)}*\n_"Thinking of a new flag, captain?"_`;
+      if (p.travel) return withMenu(p, 'npc', `${head}\n\nNot while you are sailing. Come back when you land.`, [{ key: 'back', label: 'Back to island' }]);
+      const body = `\n\n*Switch to the ${to}* — free\nYour level, stats, Beli and items stay with you.\nYou can switch back any time.`;
+      return withMenu(p, 'npc', head + body, [
+        { key: 'switch:faction', label: `Join the ${to}` },
+        { key: 'back', label: 'Back to island' },
+      ]);
+    }
     const isl = ISLANDS[p.location];
     if (kind === 'quest') return questGiverMenu(p);
     // Shop NPCs: a name, a short line, one offer with its price and what it does, then the next step.
@@ -707,6 +738,13 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       case 'back': out.push(islandMenu(p)); break;
       case 'giver': out.push(questGiverMenu(p, { all: arg === 'all' })); break;
       case 'npc': out.push(npcMenu(p, arg)); break;
+      case 'switch':
+        if (arg !== 'faction') { out.push('That option is not available.'); break; }
+        if (!isRecruitIsland(isl)) { out.push('There is no recruiter here.'); break; }
+        if (p.travel) { out.push(npcMenu(p, 'recruit')); break; }
+        out.push(switchFaction(p));
+        out.push(islandMenu(p));
+        break;
       case 'inspect':
         if (p.tutorial.stage === 'arrive') p.tutorial.stage = 'inspect';
         out.push(questDetailMenu(p, arg));
