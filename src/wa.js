@@ -35,6 +35,7 @@ import { openSession } from './platform/wa/session.js';
 import { createPairServer } from './platform/wa/pairServer.js';
 import { createWaAdapter } from './platform/wa/adapter.js';
 import { handleOwnerArt } from './platform/wa/ownerArt.js';
+import { resolveSea1Group } from './platform/wa/sea1Group.js';
 import { isOwner } from './platform/owner.js';
 import { createStore, createFileMirror, restoreIfMissing } from './platform/wa/store.js';
 
@@ -153,7 +154,11 @@ session = await openSession({
     log('[wa] status: ' + s + (info && info.fatal ? ' (' + info.fatal + ')' : ''));
   },
   onPersist: () => { if (sessionMirror) sessionMirror.schedule(); },
-  onReady: () => { log('[wa] ready. General Group: ' + (generalJidOf() || 'NOT SET')); },
+  onReady: async (sock) => {
+    log('[wa] ready. General Group: ' + (generalJidOf() || 'NOT SET'));
+    // Look up the First Sea group from its invite link if it is not set yet (so joins can start the tour).
+    await resolveSea1Group({ sock, config, log });
+  },
   onFatal: (code, label) => log('[wa] fatal session event: ' + label),
   onMessage,
   onGroupUpdate: async (u) => {

@@ -29,6 +29,7 @@ could not be trusted).
 
 **In WhatsApp, private chat, as the owner (saved to `DATA_DIR/config.json`, no redeploy needed):**
 - `!set` shows every setting and whether it is set. Values are never shown.
+- `sea1_group` (First Sea JID) is found automatically from the saved `sea1_invite` link each time the bot connects, unless it is already set. You only need `!set sea1_group` if the lookup fails (see the bot log for `[sea1]`).
 - `!groups` (owner DM only) lists the group JIDs the bot has seen since it started, so you can copy the General Group or First Sea JID into `!set`. Send any message in the group first. The list is not saved, so it empties after a restart until each group posts again.
 - `!set sea1_invite https://chat.whatsapp.com/...`
 - `!set sea2_invite https://chat.whatsapp.com/...`
