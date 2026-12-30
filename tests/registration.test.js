@@ -2,14 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGame, say, register, text } from './helpers.js';
 
-test('!start works only in the General Group and shows two faction illustrations', () => {
+test('!start works only in the General Group and shows one cohesive faction onboarding message', () => {
   const { game } = makeGame();
   const dmOut = say(game, 'u1', '!start', 'dm');
   assert.match(text(dmOut), /General Group/);
   const out = say(game, 'u1', '!start', 'general');
-  const images = out.filter((o) => o.image).map((o) => o.image);
-  assert.deepEqual(images, ['assets/faction-pirate.png', 'assets/faction-marine.png']);
-  assert.match(text(out), /Choose your faction/);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].factionCard, true);
+  assert.match(text(out), /WELCOME TO GRAND SEAS!/);
+  assert.match(text(out), /CHOOSE YOUR SIDE/);
+  assert.deepEqual(out[0].buttons, [
+    { id: 'faction:pirate', text: 'Choose Pirates' },
+    { id: 'faction:marine', text: 'Choose Marines' },
+  ]);
 });
 
 test('faction choice: invalid reply is refused, Pirate and Marine are accepted', () => {

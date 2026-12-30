@@ -5,7 +5,8 @@
 //   - any other group                   -> ignored
 //   - private chat (@s.whatsapp.net / @lid) -> channel 'dm'
 //   - status broadcasts, newsletters, own messages, and non-'notify' upserts -> ignored
-// Outbound: game outputs  ->  { to, channel, text, image?, caption? }  ->  Baileys sendMessage
+// Outbound: game outputs  ->  { to, channel, text, image?, caption?, factionCard?, buttons? }  ->  Baileys sendMessage
+//   - buttons use Baileys 7 replyButtons (native flow quick replies), optionally with a header image
 //   - sends are queued per chat, spaced by SEND_GAP_MS, and each send is raced against a timeout
 //   - redelivered inbound messages (same message id) are processed once
 //
@@ -15,6 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { composeFactionCard } from './factionCard.js';
 
 export const SEND_GAP_MS = 450;
 export const SEND_TIMEOUT_MS = 25000;
@@ -22,8 +24,23 @@ const DEDUPE_TTL_MS = 10 * 60 * 1000;
 
 const isPrivateJid = (j) => typeof j === 'string' && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid'));
 
+/** Extract plain text or the id/label of a tapped interactive button (Baileys native flow). */
 export function textOf(m) {
   const c = (m && m.message) || {};
+  const tpl = c.templateButtonReplyMessage;
+  const btn = c.buttonsResponseMessage;
+  const button = (tpl && (tpl.selectedId || tpl.selectedDisplayText))
+    || (btn && (btn.selectedButtonId || btn.selectedDisplayText));
+  if (button) return String(button).trim();
+
+  const flow = c.interactiveResponseMessage && c.interactiveResponseMessage.nativeFlowResponseMessage;
+  if (flow && flow.paramsJson) {
+    try {
+      const p = JSON.parse(flow.paramsJson);
+      const v = p.id || p.display_text;
+      if (v) return String(v).trim();
+    } catch (e) { /* malformed payload: fall through */ }
+  }
   return String(
     c.conversation
     || (c.extendedTextMessage && c.extendedTextMessage.text)
@@ -105,6 +122,39 @@ export function createWaAdapter(opts) {
     if (!sock) throw new Error('socket is down');
     const jid = destinationOf(out, generalOf());
     if (!jid) throw new Error('no destination for output');
+    const timeout = opts.sendTimeoutMs || SEND_TIMEOUT_MS;
+    if (out.buttons && out.buttons.length) {
+      // Real interactive quick-reply buttons (Baileys 7 native flow interactiveMessage).
+      // The combined faction visual rides in the message header so welcome, artwork and buttons
+      // arrive as ONE cohesive WhatsApp message instead of three separate ones.
+      let headerImage = null;
+      if (out.factionCard) {
+        try { headerImage = await composeFactionCard({ assetRoot }); }
+        catch (e) { log('[wa] faction card could not be composed: ' + ((e && e.message) || e)); }
+      }
+      const content = { replyButtons: {
+        body: out.text || '',
+        ...(headerImage ? { header: { image: headerImage } } : {}),
+        buttons: out.buttons.map((b) => ({ id: b.id, text: b.text })),
+      } };
+      try {
+        await withTimeout(sock.sendMessage(jid, content), timeout);
+        stats.tx += 1;
+        return;
+      } catch (e) {
+        log('[wa] interactive buttons failed (' + ((e && e.message) || e) + ') — using text fallback');
+        if (headerImage) {
+          await withTimeout(sock.sendMessage(jid, { image: headerImage }), timeout);
+          stats.tx += 1;
+        }
+        const body = (out.text || '') + (out.factionCard ? '\n\nReply 1 for Pirates or 2 for Marines.' : '');
+        if (body.trim()) {
+          await withTimeout(sock.sendMessage(jid, { text: body }), timeout);
+          stats.tx += 1;
+        }
+        return;
+      }
+    }
     let content;
     if (out.image) {
       const file = path.resolve(assetRoot, out.image);
@@ -119,7 +169,7 @@ export function createWaAdapter(opts) {
       if (!body) return;
       content = { text: body };
     }
-    await withTimeout(sock.sendMessage(jid, content), opts.sendTimeoutMs || SEND_TIMEOUT_MS);
+    await withTimeout(sock.sendMessage(jid, content), timeout);
     stats.tx += 1;
   }
 
