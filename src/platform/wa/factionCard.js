@@ -21,6 +21,23 @@ function rect(w, h, color) {
   return new Jimp({ width: w, height: h, color });
 }
 
+// Accept the configured path OR the same filename with another supported image extension, so
+// dropping in a .jpg/.jpeg without editing src/content/assets.js works out of the box.
+function resolveArtwork(assetRoot, configured) {
+  const ext = path.extname(configured);
+  const stem = ext ? configured.slice(0, -ext.length) : configured;
+  const candidates = [
+    configured,
+    stem + '.jpg', stem + '.jpeg', stem + '.png',
+    stem + '.JPG', stem + '.JPEG', stem + '.PNG',
+  ];
+  for (const c of candidates) {
+    const full = path.resolve(assetRoot, c);
+    if (fs.existsSync(full)) return full;
+  }
+  return null;
+}
+
 /**
  * @param {object} opts
  * @param {string} [opts.assetRoot]  Root folder that artwork paths are relative to.
@@ -29,10 +46,11 @@ function rect(w, h, color) {
  * @returns {Promise<Buffer>} PNG bytes of the combined visual.
  */
 export async function composeFactionCard({ assetRoot = process.cwd(), artwork = FACTION_ARTWORK, layout = FACTION_CARD } = {}) {
-  const leftFile = path.resolve(assetRoot, artwork.pirate.path);
-  const rightFile = path.resolve(assetRoot, artwork.marine.path);
-  if (!fs.existsSync(leftFile) || !fs.existsSync(rightFile)) {
-    throw new Error('faction artwork missing: ' + (fs.existsSync(leftFile) ? rightFile : leftFile));
+  const leftFile = resolveArtwork(assetRoot, artwork.pirate.path);
+  const rightFile = resolveArtwork(assetRoot, artwork.marine.path);
+  if (!leftFile || !rightFile) {
+    const expected = path.resolve(assetRoot, leftFile ? artwork.marine.path : artwork.pirate.path);
+    throw new Error('faction artwork missing: ' + expected + ' (use .png, .jpg or .jpeg with the same base name)');
   }
 
   // Recompose automatically when the owner replaces either file.
