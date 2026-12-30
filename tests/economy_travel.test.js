@@ -79,7 +79,7 @@ test('Upper Skylands stays off the chart until the player has charted it (discov
   assert.doesNotMatch(text(say(game, 'u1', '!map')), /Skyspire/);
 });
 
-test('map shows only charted islands, hides uncharted names, and Sea 2 as locked', () => {
+test('map shows only charted islands, hides uncharted names and later Seas', () => {
   const { game } = makeGame();
   register(game, 'u1', '1');
   const m = text(say(game, 'u1', '!map'));
@@ -87,7 +87,7 @@ test('map shows only charted islands, hides uncharted names, and Sea 2 as locked
   assert.match(m, /uncharted islands/);
   assert.doesNotMatch(m, /Crystal Fountain/);
   assert.doesNotMatch(m, /Verdant Reach/);
-  assert.match(m, /Sea 2 — 🔒 locked/);
+  assert.doesNotMatch(m, /Sea 2/, 'later Seas are not revealed on the map');
 });
 
 test('Marine supply crate: found once, then refused (discovery)', () => {

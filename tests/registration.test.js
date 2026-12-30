@@ -47,19 +47,20 @@ test('Marine registration: starts at Marine Starter, no auto-activated quest', (
 });
 
 test('registration sends a welcome and the Sea 1 invitation privately, never to the General Group', () => {
-  const { game } = makeGame();
+  const { game } = makeGame({ SEA1_INVITE_LINK: 'https://chat.whatsapp.com/TESTLINK12345' });
   const out = register(game, 'u1', '1', 'Ada Ross');
   const dms = out.filter((o) => o.channel === 'dm');
   assert.ok(dms.some((o) => /Welcome to Grand Seas/.test(o.text)), 'welcome DM');
-  assert.ok(dms.some((o) => /Invitation to Sea 1/.test(o.text)), 'Sea 1 invite DM');
+  assert.ok(dms.some((o) => /invitation to First Sea/i.test(o.text) && o.text.includes('https://chat.whatsapp.com/TESTLINK12345')), 'Sea 1 invite DM with the configured link');
   const general = out.filter((o) => o.channel === 'general').map((o) => o.text).join('\n');
   assert.doesNotMatch(general, /chat\.whatsapp|Invitation/);
 });
 
-test('without SEA1_INVITE_LINK the invite is an explicit placeholder, not a fake link', () => {
+test('without a configured First Sea link the player sees a neutral notice, never placeholder text or a fake link', () => {
   const { game } = makeGame();
   const out = register(game, 'u1');
-  assert.match(text(out), /PLACEHOLDER/);
+  assert.doesNotMatch(text(out), /PLACEHOLDER|placeholder|chat\.whatsapp/i);
+  assert.match(text(out), /still being prepared/);
 });
 
 test('name rules: too short, too long, bad characters and duplicates are refused', () => {
@@ -84,5 +85,5 @@ test('in the General Group only !start, !help and !profile <name> work', () => {
   const { game } = makeGame();
   register(game, 'u1');
   assert.match(text(say(game, 'u1', '!hunt', 'general')), /private chat/);
-  assert.match(text(say(game, 'u1', '!help', 'general')), /Grand Seas/);
+  assert.match(text(say(game, 'u1', '!help', 'general')), /private chat/);
 });

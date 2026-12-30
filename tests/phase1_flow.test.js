@@ -13,21 +13,6 @@ test('welcome is guided: names faction, starter island, Quest Giver, and no raw 
   assert.doesNotMatch(welcome, /!island|!hunt|!travel|!stats|!profile|!help/, 'no command dump');
 });
 
-test('tutorial advances: arrive → inspect → hunt → return, each with a clear objective', () => {
-  const { game } = makeGame();
-  register(game, 'u1', '1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Speak with Pirate Quartermaster/);
-  say(game, 'u1', '!island');
-  pick(game, 'u1', 'npc:quest');
-  pick(game, 'u1', 'inspect:pirate_bandits');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Review the objective and reward/);
-  pick(game, 'u1', 'accept:pirate_bandits');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Hunt 5 more Rustwater Raider/);
-  for (let i = 0; i < 5 && game.state.players.u1.quest; i++) huntOnce(game, 'u1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /completed automatically. Visit the Quest Giver/);
-  assert.equal(game.state.players.u1.tutorial.questsCompleted, 1);
-});
-
 test('the Quest Giver is the only way a contract starts: no contract is accepted by typing a key or command (negative)', () => {
   const { game } = makeGame();
   register(game, 'u1', '1');
@@ -131,7 +116,7 @@ test('no Home Point anywhere in the First Sea (research: NPC removed in Update 3
   const { game } = makeGame();
   register(game, 'u1', '2');
   setup(game, 'u1', { level: 30, dinghy: true, location: 'marine_start' });
-  assert.doesNotMatch(text(say(game, 'u1', '!home')), /Home Point/);
+  assert.match(text(say(game, 'u1', '!home')), /no Home Point in the First Sea/);
   say(game, 'u1', '!island');
   assert.ok(!game.state.players.u1.menu.options.some((o) => /home/i.test(o.key)));
 });

@@ -23,14 +23,14 @@ function detectExt(buf) {
   return null;
 }
 
-function statusText(assetRoot) {
+function statusText(assetRoot, artDir) {
   return ['Faction artwork the bot is using:'].concat(['pirate', 'marine'].map((side) => {
     const configured = FACTION_ARTWORK[side].path;
-    const found = resolveArtwork(assetRoot, configured);
+    const found = resolveArtwork(assetRoot, configured, artDir);
     const stem = configured.slice(0, -path.extname(configured).length);
     const all = VARIANTS.filter((e) => fs.existsSync(path.resolve(assetRoot, stem + e)))
       .map((e) => stem + e);
-    if (!found) return `${side}: MISSING — expected assets/faction-${side}.png/.jpg/.jpeg`;
+    if (!found) return `${side}: MISSING — send !setart ${side} with a photo, or put faction-${side}.png/.jpg in ${artDir || 'assets/'}`;
     const st = fs.statSync(found);
     return `${side}: ${path.relative(assetRoot, found)} (${Math.round(st.size / 1024)} KB, ${st.mtime.toISOString()})${all.length > 1 ? ' | also present: ' + all.join(', ') : ''}`;
   })).join('\n');
@@ -39,7 +39,7 @@ function statusText(assetRoot) {
 /**
  * @returns {Promise<boolean>} true when this message was an owner art command and was consumed.
  */
-export async function handleOwnerArt(msg, { env, assetRoot, send, log = () => {}, download = downloadMediaMessage }) {
+export async function handleOwnerArt(msg, { env, assetRoot, artDir = null, send, log = () => {}, download = downloadMediaMessage }) {
   if (!msg || !msg.key || (msg.type && msg.type !== 'notify')) return false;
   const jid = msg.key.remoteJid;
   if (typeof jid !== 'string' || (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid'))) return false;
@@ -51,7 +51,7 @@ export async function handleOwnerArt(msg, { env, assetRoot, send, log = () => {}
 
   const reply = (t) => send(sender, t);
   if (/^!art\b/i.test(text)) {
-    await reply(statusText(assetRoot));
+    await reply(statusText(assetRoot, artDir) + (artDir ? `\nArtwork folder: ${artDir} (persistent, survives redeploys)` : ''));
     return true;
   }
 
@@ -74,7 +74,7 @@ export async function handleOwnerArt(msg, { env, assetRoot, send, log = () => {}
     const buf = await download(msg, 'buffer', {});
     const ext = detectExt(buf);
     if (!ext) { await reply('That file is not a PNG or JPG image.'); return true; }
-    const dir = path.resolve(assetRoot, 'assets');
+    const dir = artDir ? path.resolve(artDir) : path.resolve(assetRoot, 'assets');
     fs.mkdirSync(dir, { recursive: true });
     const stem = path.join(dir, 'faction-' + side);
     // Remove old variants so a stale .png can never shadow the freshly uploaded .jpg.

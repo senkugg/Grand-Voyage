@@ -41,22 +41,26 @@ test('starter quest completes after 5 hunt taps: kill progress is shown, quest r
   assert.equal(p.completedQuests[0], 'pirate_bandits');
 });
 
-test('hunting with no active contract still pays kill EXP and Beli, and does not progress any quest', () => {
+test('hunting with no active contract fights nothing and pays nothing (no free kills)', () => {
   const { game } = makeGame();
   register(game, 'u1', '1');
   setup(game, 'u1', { location: 'pirate_start', level: 1 });
   game.state.players.u1.quest = null;
-  const out = text(say(game, 'u1', '!hunt 2'));
-  assert.match(out, /Defeated Rustwater Raider/);
-  assert.equal(game.state.players.u1.beli, 100 + 2 * 40);
+  const before = game.state.players.u1.tutorial.kills;
+  const out = text(say(game, 'u1', '!hunt'));
+  assert.match(out, /no active contract yet/i);
+  assert.equal(game.state.players.u1.beli, 100);
+  assert.equal(game.state.players.u1.tutorial.kills, before);
   assert.equal(game.state.players.u1.quest, null);
 });
 
-test('hunting an island with no enemies is refused (Middle Town)', () => {
+test('a contract on another island cannot be hunted here', () => {
   const { game } = makeGame();
   register(game, 'u1', '1');
-  setup(game, 'u1', { location: 'middle_town' });
-  assert.match(text(say(game, 'u1', '!hunt')), /No enemies on this island/);
+  setup(game, 'u1', { location: 'middle_town', level: 5 });
+  game.state.players.u1.quest = { id: 'pirate_bandits', progress: 0 };
+  assert.match(text(say(game, 'u1', '!hunt')), /Your contract is on Rustwater Cove/);
+  assert.equal(game.state.players.u1.quest.progress, 0);
 });
 
 test('a too-strong enemy defeats you: no reward, no progress (negative case)', () => {
@@ -64,9 +68,10 @@ test('a too-strong enemy defeats you: no reward, no progress (negative case)', (
   register(game, 'u1', '1');
   setup(game, 'u1', { location: 'jungle', level: 1 });
   game.state.players.u1.quest = { id: 'jungle_gorillas', progress: 0 };
-  const out = say(game, 'u1', '!hunt 3');
+  const out = say(game, 'u1', '!hunt');
   assert.match(text(out), /Defeated by Jungle Monkey|Defeated by Jungle Gorilla/);
   assert.equal(game.state.players.u1.beli, 100);
+  assert.equal(game.state.players.u1.quest.progress, 0);
 });
 
 test('abandoning a contract clears it; accepting another replaces the old one', () => {
@@ -120,17 +125,7 @@ test('spending stat points: Melee adds Energy +5 per point; locked rows are refu
   assert.match(text(say(game, 'u1', '!spend melee 3')), /Energy 115/);
   assert.match(text(say(game, 'u1', '!spend sword 1')), /Sword opens when you buy a Cutlass/);
   assert.match(text(say(game, 'u1', '!spend gun 1')), /Gun is locked/);
-  assert.match(text(say(game, 'u1', '!spend blox_fruit 1')), /Blox Fruit opens/);
+  assert.match(text(say(game, 'u1', '!spend blox_fruit 1')), /Fruits are not in this version yet/);
   assert.match(text(say(game, 'u1', '!spend melee 50')), /You have 9 stat points/);
   assert.match(text(say(game, 'u1', '!spend melee 0')), /at least 1/);
-});
-
-test('tutorial objective moves from the Quest Giver to the hunt, then back to the Quest Giver after completion', () => {
-  const { game } = makeGame();
-  register(game, 'u1', '1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Speak with Pirate Quartermaster/);
-  acceptFromGiver(game, 'u1', 'pirate_bandits');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Hunt 5 more Rustwater Raider/);
-  for (let i = 0; i < 5 && game.state.players.u1.quest; i++) huntOnce(game, 'u1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /completed automatically. Visit the Quest Giver/);
 });

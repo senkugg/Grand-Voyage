@@ -13,7 +13,13 @@
 //   TURSO_URL/TURSO_TOKEN  Optional durable mirror. Use a DATABASE SEPARATE from any other bot: keys are
 //                       prefixed 'rpg-' but never share a database with another WhatsApp bot.
 //                       Without them, state lives only on this disk.
-//   SEA1_INVITE_LINK / SEA2_INVITE_LINK  Sea invite links (placeholders are used when unset).
+//   SEA1_INVITE_LINK / SEA2_INVITE_LINK  Sea invite links. Optional: owners can instead send
+//                       !set sea1_invite <link> in private chat (saved to DATA_DIR/config.json).
+//   SEA1_GROUP_JID      The First Sea group JID (ends in @g.us). A join to this group starts the tour.
+//                       Also settable with !set sea1_group <jid>. Until set, joins are not detected;
+//                       players can type !tutorial instead.
+//   ART_DIR             Owner artwork folder. Default DATA_DIR/art. Put faction-pirate.png and
+//                       faction-marine.png (and islands/<island>.png) here, or use !setart.
 //   OWNER_PHONE (or OWNER_JID)  Owner identity for private admin commands (!wipe, !setart, !art)
 //                       (digits only for OWNER_PHONE, e.g. 234...). No owner set = disabled for everyone.
 //
@@ -23,6 +29,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createGame } from './game.js';
+import { createConfig } from './platform/config.js';
 import { createJsonStore } from './platform/store.js';
 import { openSession } from './platform/wa/session.js';
 import { createPairServer } from './platform/wa/pairServer.js';
@@ -38,7 +45,8 @@ const PAIR_KEY = process.env.PAIR_KEY || '';
 const DATA_DIR = path.resolve(root, process.env.DATA_DIR || 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const SESSION_DB = path.join(DATA_DIR, 'wa-session.sqlite');
-let generalJid = process.env.GENERAL_GROUP_JID || null;
+// Read from persistent config on every use (host env GENERAL_GROUP_JID, or !set general_group).
+const generalJidOf = () => (config.get('general_group') || {}).value || null;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -61,7 +69,14 @@ const sessionMirror = durable
 
 // ---- game ----
 const jsonStore = createJsonStore(STATE_FILE);
+// Persistent settings: host env first, then DATA_DIR/config.json (written by the owner's !set). See docs/CONFIG.md.
+const config = createConfig({ dataDir: DATA_DIR, env: process.env, log });
+const ART_DIR = config.artDir;
+if (ART_DIR) fs.mkdirSync(ART_DIR, { recursive: true });
+for (const w of config.warnings()) log('[config] ' + w);
+log('[config] artwork folder: ' + ART_DIR + ' (owner images here survive redeploys)');
 const game = createGame({
+  config,
   store: {
     load: () => jsonStore.load(),
     save: (s) => { jsonStore.save(s); if (stateMirror) stateMirror.schedule(); },
@@ -74,19 +89,22 @@ let session = null;
 const adapter = createWaAdapter({
   getSock: () => (session ? session.sock : null),
   game,
-  getGeneralJid: () => generalJid,
+  getGeneralJid: () => generalJidOf(),
+  getSea1Jid: () => (config.get('sea1_group') || {}).value || null,
+  artDir: ART_DIR,
   assetRoot: root,
   log,
 });
 
 const origOnUpsert = adapter.onUpsert;
 const onMessage = async (msg, type) => {
-  if (!generalJid && msg && msg.key && String(msg.key.remoteJid || '').endsWith('@g.us')) {
+  if (!generalJidOf() && msg && msg.key && String(msg.key.remoteJid || '').endsWith('@g.us')) {
     log('[wa] group seen: ' + msg.key.remoteJid + ' — set GENERAL_GROUP_JID to this value to enable the General Group');
   }
   const handled = await handleOwnerArt(msg, {
     env: process.env,
     assetRoot: root,
+    artDir: ART_DIR,
     log,
     send: (to, text) => adapter.deliver([{ to, channel: 'dm', text }]),
   });
@@ -100,7 +118,7 @@ const pair = createPairServer({
   log,
   healthExtra: () => {
     const c = adapter.stats;
-    return 'general=' + (generalJid ? 'set' : 'unset') + ' rx=' + c.rx + ' tx=' + c.tx + ' txErr=' + c.txErr
+    return 'general=' + (generalJidOf() ? 'set' : 'unset') + ' rx=' + c.rx + ' tx=' + c.tx + ' txErr=' + c.txErr
       + ' ignored=' + c.ignored + (stateMirror ? ' mirrorFails=' + stateMirror.stats().failures : '');
   },
 });
@@ -114,9 +132,14 @@ session = await openSession({
     log('[wa] status: ' + s + (info && info.fatal ? ' (' + info.fatal + ')' : ''));
   },
   onPersist: () => { if (sessionMirror) sessionMirror.schedule(); },
-  onReady: () => { log('[wa] ready. General Group: ' + (generalJid || 'NOT SET')); },
+  onReady: () => { log('[wa] ready. General Group: ' + (generalJidOf() || 'NOT SET')); },
   onFatal: (code, label) => log('[wa] fatal session event: ' + label),
   onMessage,
+  onGroupUpdate: async (u) => {
+    // Log group membership changes so the owner can copy the First Sea JID if SEA1_GROUP_JID is unset.
+    log('[wa] group update ' + (u && u.id) + ' action=' + (u && u.action) + ' count=' + ((u && u.participants || []).length));
+    adapter.deliver(game.handleGroupUpdate(u));
+  },
 });
 pair.attach(session);
 

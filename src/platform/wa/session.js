@@ -209,6 +209,12 @@ export async function openSession(opts = {}) {
       }
     }, 10000);
 
+    if (opts.onGroupUpdate) {
+      // Baileys: { id: group JID, author, participants, action: 'add' | 'remove' | 'promote' | 'demote' | 'modify' }
+      sock.ev.on('group-participants.update', async (u) => {
+        try { await opts.onGroupUpdate(u); } catch (e) { log('[wa] onGroupUpdate threw: ' + ((e && e.message) || e)); }
+      });
+    }
     if (opts.onMessage) {
       sock.ev.on('messages.upsert', async (m) => {
         for (const msg of m.messages || []) {
