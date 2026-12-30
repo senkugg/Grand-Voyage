@@ -10,12 +10,14 @@ export const ISLANDS = {
     id: 'pirate_start', name: 'Rustwater Cove [PLACEHOLDER]', kind: 'starter', faction: 'pirate',
     band: [0, 10], sea: SEA_1, bossId: null,
     services: ['sword', 'dinghy'], quests: ['pirate_bandits'], discoveries: [],
+    blurb: 'A rough harbour where new pirates find their first work.',
     note: 'Pirate starter. Safe zone (PvP disabled — PvP itself is Phase 15).',
   },
   marine_start: {
     id: 'marine_start', name: 'Bastion Quay [PLACEHOLDER]', kind: 'starter', faction: 'marine',
     band: [0, 10], sea: SEA_1, bossId: null,
     services: ['sword', 'dinghy'], quests: ['marine_trainees'], discoveries: ['quay_supply_crate'],
+    blurb: 'A fortified quay where Marine recruits take their first orders. Safe for new recruits.',
     note: 'Marine starter. Safe zone. Chest count in research is unverified (⚠️ S26); one crate modelled.',
   },
   jungle: {
@@ -77,6 +79,7 @@ export const ISLANDS = {
   middle_town: {
     id: 'middle_town', name: 'Crossroads Hub [PLACEHOLDER]', kind: 'hub', band: [0, 700], sea: SEA_1,
     bossId: null, services: ['sword', 'dinghy', 'captain'], quests: [], discoveries: [],
+    blurb: 'A crossroads hub where sailors trade news and the sea charts are kept.',
     note: 'Hub: dealers and the Experienced Captain (Sea 2 gate). Gacha, teleporter and Secrets Master are later phases.',
   },
   hidden_cave: {

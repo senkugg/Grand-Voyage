@@ -24,23 +24,35 @@ const DEDUPE_TTL_MS = 10 * 60 * 1000;
 
 const isPrivateJid = (j) => typeof j === 'string' && (j.endsWith('@s.whatsapp.net') || j.endsWith('@lid'));
 
-/** Extract plain text or the id/label of a tapped interactive button (Baileys native flow). */
-export function textOf(m) {
+/**
+ * Read a tapped interactive button as { id, text } (Baileys native flow).
+ * Display text comes FIRST: some WhatsApp clients return a 1-based button index as `selectedId`
+ * ("1" for the second button), so trusting the id alone can turn "Choose Marines" into "1" (Pirate).
+ */
+export function buttonOf(m) {
   const c = (m && m.message) || {};
   const tpl = c.templateButtonReplyMessage;
+  if (tpl) return { id: tpl.selectedId ?? '', text: tpl.selectedDisplayText ?? '' };
   const btn = c.buttonsResponseMessage;
-  const button = (tpl && (tpl.selectedId || tpl.selectedDisplayText))
-    || (btn && (btn.selectedButtonId || btn.selectedDisplayText));
-  if (button) return String(button).trim();
-
+  if (btn) return { id: btn.selectedButtonId ?? '', text: btn.selectedDisplayText ?? '' };
   const flow = c.interactiveResponseMessage && c.interactiveResponseMessage.nativeFlowResponseMessage;
   if (flow && flow.paramsJson) {
     try {
       const p = JSON.parse(flow.paramsJson);
-      const v = p.id || p.display_text;
-      if (v) return String(v).trim();
+      if (p && (p.id || p.display_text)) return { id: p.id ?? '', text: p.display_text ?? '' };
     } catch (e) { /* malformed payload: fall through */ }
   }
+  return null;
+}
+
+/** Plain text of a message, preferring the visible button label over its (possibly indexed) id. */
+export function textOf(m) {
+  const b = buttonOf(m);
+  if (b) {
+    const v = b.text || b.id;
+    if (v) return String(v).trim();
+  }
+  const c = (m && m.message) || {};
   return String(
     c.conversation
     || (c.extendedTextMessage && c.extendedTextMessage.text)
@@ -68,11 +80,11 @@ export function parseInbound(msg, generalJid) {
     if (!generalJid || jid !== generalJid) return null; // other groups: not ours
     const senderId = canonicalId(msg.key.participant, msg.key.participantAlt);
     if (!senderId) return null;
-    return { channel: 'general', senderId, text, chatJid: jid, msgId: msg.key.id };
+    return { channel: 'general', senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg) };
   }
   if (isPrivateJid(jid)) {
     const senderId = canonicalId(jid, msg.key.remoteJidAlt);
-    return { channel: 'dm', senderId, text, chatJid: jid, msgId: msg.key.id };
+    return { channel: 'dm', senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg) };
   }
   return null;
 }
@@ -200,7 +212,7 @@ export function createWaAdapter(opts) {
     }
     let outs;
     try {
-      outs = opts.game.handle({ channel: input.channel, senderId: input.senderId, text: input.text });
+      outs = opts.game.handle({ channel: input.channel, senderId: input.senderId, text: input.text, button: input.button });
     } catch (e) {
       stats.lastError = String(e && e.message || e);
       log('[wa] game error: ' + stats.lastError);

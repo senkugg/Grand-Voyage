@@ -7,7 +7,7 @@ import { generateWAMessageContent } from 'baileys';
 import { makeGame, say, text } from './helpers.js';
 import { FACTION_ARTWORK } from '../src/content/assets.js';
 import { composeFactionCard } from '../src/platform/wa/factionCard.js';
-import { createWaAdapter, textOf } from '../src/platform/wa/adapter.js';
+import { createWaAdapter, textOf, buttonOf } from '../src/platform/wa/adapter.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GROUP = '120363000000000001@g.us';
@@ -110,9 +110,12 @@ test('textOf reads tapped button replies from all Baileys native-flow shapes', (
     paramsJson: JSON.stringify({ display_text: 'Choose Marines', id: 'faction:marine' }),
   } } } };
   const legacy = { message: { buttonsResponseMessage: { selectedButtonId: 'faction:pirate', selectedDisplayText: 'Choose Pirates' } } };
-  assert.equal(textOf(tpl), 'faction:pirate');
-  assert.equal(textOf(flow), 'faction:marine');
-  assert.equal(textOf(legacy), 'faction:pirate');
+  // The visible label is authoritative for game logic; the raw id can be a 1-based index on some clients.
+  assert.equal(textOf(tpl), 'Choose Pirates');
+  assert.equal(textOf(flow), 'Choose Marines');
+  assert.equal(textOf(legacy), 'Choose Pirates');
+  assert.equal(buttonOf(tpl).id, 'faction:pirate');
+  assert.equal(buttonOf(flow).id, 'faction:marine');
 });
 
 test('full flow: welcome → card → button tap → captain name → registered with identity and persistence', async () => {

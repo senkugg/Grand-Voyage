@@ -15,6 +15,7 @@ export function canTravel(p, to) {
   if (dest.sea !== 1 || !p.unlockedSeas.includes(dest.sea)) return { ok: false, reason: 'That sea is locked.' };
   if (to === p.location) return { ok: false, reason: 'You are already here.' };
   if (p.travel) return { ok: false, reason: 'You are already sailing. Wait for arrival.' };
+  if (!knownDestinations(p).includes(to)) return { ok: false, reason: 'Those waters are not charted yet. Sail to a known destination to discover more.' };
   if (dest.requiresVisited && !p.visited.includes(dest.requiresVisited)) {
     return { ok: false, reason: `Route blocked. Visit ${islandName(dest.requiresVisited)} first.` };
   }
@@ -36,27 +37,68 @@ export function resolveTravel(p, now) {
   const to = p.travel.to;
   p.location = to;
   if (!p.visited.includes(to)) p.visited.push(to);
+  revealAround(p);
   p.travel = null;
   p.tutorial.travelled = true;
   p.updatedAt = now;
   return { arrivedAt: to };
 }
 
-// Map view: every First Sea island with its band, and a status for this player.
-// Unvisited islands are shown with their band only. The Sea 2 entry is shown as locked until unlocked.
+// Discovery-oriented adaptation: the world data holds 16 First Sea islands, but the player only
+// charts the ones they have reached or heard about. Reaching an island reveals its immediate sailing
+// neighbours in the First Sea ladder; claiming a Dinghy charts the Crossroads Hub as a known port.
+// Undiscovered islands stay unnamed on the map and cannot be sailed to directly.
+const NEIGHBORS = {
+  pirate_start: ['jungle'],
+  marine_start: ['jungle'],
+  middle_town: ['jungle', 'pirate_start', 'marine_start'],
+  jungle: ['pirate_start', 'marine_start', 'pirate_village', 'middle_town'],
+  pirate_village: ['jungle', 'desert', 'middle_town'],
+  desert: ['pirate_village', 'frozen_village'],
+  frozen_village: ['desert', 'marine_fortress'],
+  marine_fortress: ['frozen_village', 'skylands'],
+  skylands: ['marine_fortress', 'prison', 'upper_skylands'],
+  prison: ['skylands', 'colosseum'],
+  colosseum: ['prison', 'magma_village'],
+  magma_village: ['colosseum', 'underwater_city'],
+  underwater_city: ['magma_village', 'fountain_city'],
+  upper_skylands: ['skylands', 'fountain_city'],
+  fountain_city: ['underwater_city', 'upper_skylands'],
+  hidden_cave: ['frozen_village'],
+};
+
+export function knownDestinations(p) {
+  if (!Array.isArray(p.discovered)) p.discovered = [p.location];
+  return p.discovered;
+}
+
+export function revealAround(p) {
+  const known = knownDestinations(p);
+  const add = (id) => { if (ISLANDS[id] && !known.includes(id)) known.push(id); };
+  add(p.location);
+  for (const id of NEIGHBORS[p.location] || []) add(id);
+  if (p.owned.dinghy) add('middle_town');
+  return known;
+}
+
+// Map view: charted islands show their name and band; uncharted ones stay mystery entries.
 export function mapLines(p) {
-  const lines = [];
+  const known = knownDestinations(p);
+  const lines = ['🗺️ First Sea — charted waters'];
+  let hidden = 0;
   for (const id of MAP_ORDER) {
     const isl = ISLANDS[id];
+    if (!known.includes(id)) { hidden += 1; continue; }
     const inRange = p.level >= isl.band[0] && p.level <= isl.band[1];
     let status;
     if (id === p.location) status = '📍 you are here';
     else if (p.visited.includes(id)) status = 'visited';
-    else status = 'unexplored';
+    else status = 'charted';
     const rec = inRange ? ' ⭐ suits your level' : '';
     lines.push(`${isl.name} — Lv ${isl.band[0]}–${isl.band[1]} · ${status}${rec}`);
   }
-  lines.push(p.unlockedSeas.includes(2) ? 'Sea 2 — unlocked' : 'Sea 2 — 🔒 locked (see !sea)');
+  if (hidden) lines.push(`${hidden} uncharted island${hidden === 1 ? '' : 's'} — discover them by sailing.`);
+  lines.push(p.unlockedSeas.includes(2) ? 'Sea 2 — unlocked' : 'Sea 2 — 🔒 locked');
   return lines;
 }
 

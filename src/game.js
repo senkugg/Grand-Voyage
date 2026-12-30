@@ -5,14 +5,23 @@ import { QUESTS, BOSSES, ENEMIES, ENEMIES_ON } from './content/quests.js';
 import { RULES } from './content/rules.js';
 import { addExp, expToNextLevel } from './engine/levels.js';
 import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy, maxHp } from './engine/player.js';
-import { canTravel, startTravel, resolveTravel, mapLines, homeAvailable, seaGateStatus, islandName } from './engine/world.js';
+import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, homeAvailable, seaGateStatus, islandName } from './engine/world.js';
 import { inviteFor, AccessError } from './platform/invites.js';
 import { dm, general, renderMenu } from './platform/messages.js';
 import { isOwner } from './platform/owner.js';
 
 const MIN = 60 * 1000;
-const STARTER_QUEST = { pirate: 'pirate_bandits', marine: 'marine_trainees' };
 const FACTION_LABEL = { pirate: 'Pirates', marine: 'Marines' };
+const FACTION_INTRO = {
+  pirate: {
+    icon: '🏴‍☠️',
+    line: 'You sail with the Pirates — free to chart your own course and defy the Marines.',
+  },
+  marine: {
+    icon: '⚓',
+    line: 'You serve the Marines — sworn to defend the seas and keep order on the water.',
+  },
+};
 const FACTION_WELCOME = [
   'WELCOME TO GRAND SEAS!',
   '',
@@ -39,57 +48,137 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     return renderMenu(header, options);
   }
 
+  function questGiverOf(isl) {
+    return isl.quests.length ? QUESTS[isl.quests[0]].giver : null;
+  }
+
+  // An island is a place with people and activities. Every entry below is an NPC or a physical
+  // location from the research — no generic "hunt ×5" or raw command shortcuts in the menu.
   function islandMenu(p) {
     const isl = ISLANDS[p.location];
     const opts = [];
-    if (isl.quests.length) opts.push({ key: 'board', label: 'Quest board' });
-    if (ENEMIES_ON(isl.id).length) {
-      opts.push({ key: 'hunt:1', label: 'Hunt (one encounter)' });
-      opts.push({ key: 'hunt:5', label: 'Hunt ×5' });
+    const giver = questGiverOf(isl);
+    if (giver) opts.push({ key: 'npc:quest', label: `Talk to ${giver}` });
+    // Once a contract from this island is active, the way out to hunt is on the island itself.
+    if (p.quest && QUESTS[p.quest.id].island === isl.id && !QUESTS[p.quest.id].isBoss) {
+      const q = QUESTS[p.quest.id];
+      opts.push({ key: 'hunt:1', label: `Hunt ${q.enemyName} (${p.quest.progress}/${q.count})` });
     }
+    if (isl.services.includes('sword')) opts.push({ key: 'npc:sword', label: 'Visit the Sword Dealer' });
+    if (isl.services.includes('dinghy')) opts.push({ key: 'npc:boat', label: 'Visit the Boat Dealer' });
+    // Island bosses (Phase 1 §D.4) can be confronted on their island; quest bosses are also named in their contract.
     for (const b of Object.values(BOSSES)) {
-      if (b.island === isl.id && !b.gate) opts.push({ key: `boss:${b.id}`, label: `Challenge ${b.name} (Lv ${b.level})` });
-    }
-    if (isl.services.includes('sword') && !p.owned.cutlass) {
-      opts.push({ key: 'shop:cutlass', label: `Sword Dealer — Cutlass $${RULES.CUTLASS_PRICE}` });
-    }
-    if (isl.services.includes('dinghy') && !p.owned.dinghy) {
-      opts.push({ key: 'shop:dinghy', label: 'Boat Dealer — free Dinghy' });
+      if (b.island === isl.id && !b.gate) {
+        opts.push({ key: `boss:${b.id}`, label: `Confront ${b.name} (Lv ${b.level})` });
+      }
     }
     for (const d of isl.discoveries) {
-      if (!p.discoveries.includes(d)) opts.push({ key: `explore:${d}`, label: `Explore — ${discoveryLabel(d)}` });
+      if (!p.discoveries.includes(d)) opts.push({ key: `explore:${d}`, label: `Search the ${discoveryLabel(d)}` });
     }
-    if (isl.id === 'prison' && !p.keyOwned) opts.push({ key: 'gate:detective', label: 'Talk to the Military Detective' });
+    if (isl.id === 'prison' && !p.keyOwned) opts.push({ key: 'npc:detective', label: 'Talk to the Military Detective' });
     if (isl.id === 'frozen_village' && !p.seaGate.gateBossDefeated) opts.push({ key: 'gate:cave', label: 'Enter the sealed cave (needs key)' });
-    if (isl.id === 'middle_town') opts.push({ key: 'gate:captain', label: 'Sail with the Experienced Captain' });
-    opts.push({ key: 'travel', label: 'Sail to another island' });
-    opts.push({ key: 'home', label: homeAvailable(p) ? 'Home Point' : 'Home Point (locked until Lv 30)' });
-    opts.push({ key: 'stats', label: 'My stats' });
-    opts.push({ key: 'profile', label: 'My profile' });
-    opts.push({ key: 'map', label: 'Map' });
-    return withMenu(p, 'island', `📍 ${isl.name} — Lv ${isl.band[0]}–${isl.band[1]}\n${isl.note ?? ''}`.trimEnd(), opts);
+    if (isl.id === 'middle_town') opts.push({ key: 'npc:captain', label: 'Speak with the Experienced Captain' });
+    opts.push({ key: 'travel', label: 'Look at the sailing chart' });
+    opts.push({ key: 'stats', label: 'Check your stats' });
+    opts.push({ key: 'profile', label: 'Check your profile' });
+    opts.push({ key: 'map', label: 'Open the sea map' });
+    const header = `📍 ${isl.name} — Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n${isl.blurb}` : '');
+    return withMenu(p, 'island', header.trimEnd(), opts);
   }
 
-  function boardMenu(p) {
+  // Step 2 of the quest loop: speak to the Quest Giver, see active progress and available contracts.
+  function questGiverMenu(p) {
     const isl = ISLANDS[p.location];
-    if (!isl.quests.length) return null;
-    const opts = isl.quests.map((qid) => {
+    const giver = questGiverOf(isl);
+    if (!giver) return `${isl.name} has no Quest Giver.`;
+    const lines = [`${giver}: "Looking for work, captain?"`];
+    const opts = [];
+    if (p.quest) {
+      const q = QUESTS[p.quest.id];
+      if (q.island === p.location) {
+        lines.push(`Active contract: ${q.name} — ${q.isBoss ? q.enemyName : `${p.quest.progress}/${q.count} ${q.enemyName}`}.`);
+        if (q.isBoss) opts.push({ key: `boss:${q.enemyId}`, label: `Face ${q.enemyName} (Lv ${BOSSES[q.enemyId]?.level ?? q.level})` });
+        else if (ENEMIES[q.enemyId]) opts.push({ key: 'hunt:1', label: `Head out to hunt ${q.enemyName}` });
+        opts.push({ key: 'abandon', label: 'Give up this contract' });
+      } else {
+        lines.push(`Current contract is on ${islandName(q.island)}: ${q.name}.`);
+      }
+    }
+    let locked = 0;
+    for (const qid of isl.quests) {
       const q = QUESTS[qid];
-      const tag = q.isBoss ? 'boss' : `${q.count}× ${q.enemyName}`;
-      return { key: `accept:${qid}`, label: `${q.name} — Lv ${q.level} · ${tag} · ${q.xp} EXP · $${q.beli}` };
-    });
-    opts.push({ key: 'back', label: 'Back to island' });
-    return withMenu(p, 'board', `Quest board — ${isl.name} (givers: ${[...new Set(isl.quests.map((qid) => QUESTS[qid].giver))].join(', ')})`, opts);
+      if (p.level < q.level) { locked += 1; continue; }
+      opts.push({ key: `inspect:${qid}`, label: `${q.name} (Lv ${q.level})` });
+    }
+    if (locked) lines.push(`${locked} contract${locked === 1 ? '' : 's'} require a higher level.`);
+    opts.push({ key: 'back', label: 'Step away' });
+    return withMenu(p, 'giver', lines.join('\n'), opts);
+  }
+
+  // Step 3-4: inspect a contract's objective and reward before accepting or declining.
+  function questDetailMenu(p, qid) {
+    const q = QUESTS[qid];
+    if (!q || q.island !== p.location) return 'That contract is not offered here.';
+    if (p.level < q.level) return `${QUESTS[qid].giver}: "You need Level ${q.level} for that contract."`;
+    const objective = q.isBoss
+      ? `Defeat ${q.enemyName} (Lv ${BOSSES[q.enemyId]?.level ?? q.level})`
+      : `Defeat ${q.count}× ${q.enemyName} (Lv ${ENEMIES[q.enemyId]?.level ?? q.level})`;
+    const body = [
+      `${q.giver}: "Here is the job."`,
+      `Contract: ${q.name}`,
+      `Objective: ${objective}`,
+      `Reward: ${q.xp} EXP · $${q.beli}`,
+      '',
+      'Take this contract?',
+    ].join('\n');
+    return withMenu(p, 'questDetail', body, [
+      { key: `accept:${qid}`, label: 'Accept contract' },
+      { key: 'giver', label: 'Decline — back to the Quest Giver' },
+    ]);
+  }
+
+  function npcMenu(p, kind) {
+    const isl = ISLANDS[p.location];
+    if (kind === 'quest') return questGiverMenu(p);
+    if (kind === 'sword') {
+      if (!isl.services.includes('sword')) return 'There is no Sword Dealer here.';
+      const opts = [];
+      if (p.owned.cutlass) return 'Sword Dealer: "You already carry a Cutlass. Train your Sword stat to wield it well."';
+      opts.push({ key: 'shop:cutlass', label: `Buy a Cutlass — $${RULES.CUTLASS_PRICE}` });
+      opts.push({ key: 'back', label: 'Step away' });
+      return withMenu(p, 'npc', `Sword Dealer: "A good blade opens new paths. Cutlass — $${RULES.CUTLASS_PRICE} (you have $${p.beli})."`, opts);
+    }
+    if (kind === 'boat') {
+      if (!isl.services.includes('dinghy')) return 'There is no Boat Dealer here.';
+      const opts = [];
+      if (!p.owned.dinghy) opts.push({ key: 'shop:dinghy', label: 'Claim a free Dinghy' });
+      opts.push({ key: 'travel', label: 'Look at the sailing chart' });
+      if (homeAvailable(p)) opts.push({ key: 'home', label: 'Home Point' });
+      opts.push({ key: 'back', label: 'Step away' });
+      return withMenu(p, 'npc', 'Boat Dealer: "Every captain needs a hull. Where will you sail?"', opts);
+    }
+    if (kind === 'detective') {
+      if (isl.id !== 'prison') return 'The Military Detective is at Stonegate Keep.';
+      if (!p.keyOwned) {
+        return withMenu(p, 'npc', 'Military Detective: "The sealed cave is guarded. Take this key — you will need it."', [
+          { key: 'gate:detective', label: 'Take the key' },
+          { key: 'back', label: 'Step away' },
+        ]);
+      }
+      return 'Military Detective: "You already have the cave key. Head to Frostmere when you are ready."';
+    }
+    if (kind === 'captain') return gateAction(p, 'captain', clock());
+    return 'There is no one here by that name.';
   }
 
   function travelMenu(p) {
-    const opts = MAP_ORDER.filter((id) => id !== p.location).map((id) => {
+    const opts = knownDestinations(p).filter((id) => id !== p.location).map((id) => {
       const isl = ISLANDS[id];
-      const seen = p.visited.includes(id) ? '' : ' · unexplored';
+      const seen = p.visited.includes(id) ? '' : ' · charted, not visited';
       return { key: `go:${id}`, label: `${isl.name} (Lv ${isl.band[0]}–${isl.band[1]})${seen}` };
     });
-    opts.push({ key: 'back', label: 'Back to island' });
-    return withMenu(p, 'travel', 'Sail to — boats take about ' + RULES.TRAVEL_MINUTES + ' min (placeholder)', opts);
+    opts.push({ key: 'back', label: 'Stay on this island' });
+    return withMenu(p, 'travel', `Sailing chart — about ${RULES.TRAVEL_MINUTES} min per trip. Only charted waters are shown.`, opts);
   }
 
   function homeMenu(p) {
@@ -141,8 +230,10 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     p.quest = null;
     p.completedQuests.push(q.id);
     p.tutorial.questsCompleted += 1;
-    lines.push(`✅ Quest complete: ${q.name} (+${q.xp} EXP, +$${q.beli})`);
+    if (p.tutorial.questsCompleted === 1) p.tutorial.stage = 'return';
+    lines.push(`✅ Contract complete: ${q.name} (+${q.xp} EXP, +$${q.beli})`);
     lines.push(...grant(p, { xp: q.xp, beli: q.beli }));
+    lines.push(`Return to ${q.giver} on ${islandName(q.island)} for more work.`);
     return lines;
   }
 
@@ -195,7 +286,11 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     }
     const replaced = p.quest && p.quest.id !== qid ? ` (replaces ${QUESTS[p.quest.id].name})` : '';
     p.quest = { id: qid, progress: 0 };
-    return `Quest accepted: ${q.name}${replaced}. ${q.isBoss ? 'Challenge the boss on this island.' : `Hunt ${q.count}× ${q.enemyName} here.`}`;
+    if (p.tutorial.stage === 'arrive' || p.tutorial.stage === 'inspect') {
+      p.tutorial.stage = 'hunt';
+      p.tutorial.acceptedFirst = true;
+    }
+    return `${q.giver}: "Then get to it."\n\nContract accepted: ${q.name}${replaced}.\nObjective: ${q.isBoss ? `Defeat ${q.enemyName}` : `Defeat ${q.count}× ${q.enemyName}`} on ${islandName(q.island)}.\nReward: ${q.xp} EXP · $${q.beli} — speak to ${q.giver} again when it is done.`;
   }
 
   function challengeBoss(p, bossId, now, { gate = false } = {}) {
@@ -243,13 +338,31 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     })];
   }
 
-  function registrationReply(senderId, text) {
+  // Button taps can carry a 1-based index as `id` on some WhatsApp clients. Resolve the visible
+  // button label/id explicitly and NEVER treat a button's numeric id as a typed "1"/"2" reply.
+  function factionFromButton(button) {
+    if (!button) return null;
+    const label = String(button.text || '').trim().toLowerCase();
+    const id = String(button.id || '').trim().toLowerCase();
+    if (label === 'choose pirates' || id === 'faction:pirate') return 'pirate';
+    if (label === 'choose marines' || id === 'faction:marine') return 'marine';
+    if (/\bpirates?\b/.test(label) && !/\bmarines?\b/.test(label)) return 'pirate';
+    if (/\bmarines?\b/.test(label) && !/\bpirates?\b/.test(label)) return 'marine';
+    return null;
+  }
+
+  function factionFromText(text) {
+    const t = text.trim().toLowerCase();
+    if (['1', 'pirate', 'pirates', 'choose pirates', 'faction:pirate'].includes(t)) return 'pirate';
+    if (['2', 'marine', 'marines', 'choose marines', 'faction:marine'].includes(t)) return 'marine';
+    return null;
+  }
+
+  function registrationReply(senderId, text, button) {
     const pend = state.pending[senderId];
     if (pend.step === 'faction') {
-      const t = text.trim().toLowerCase();
-      const faction = ['1', 'pirate', 'pirates', 'choose pirates', 'faction:pirate'].includes(t) ? 'pirate'
-        : ['2', 'marine', 'marines', 'choose marines', 'faction:marine'].includes(t) ? 'marine' : null;
-      if (!faction) return [reply('Reply 1 for Pirates or 2 for Marines.')];
+      const faction = button ? factionFromButton(button) : factionFromText(text);
+      if (!faction) return [reply(button ? 'Tap Choose Pirates or Choose Marines.' : 'Reply 1 for Pirates or 2 for Marines.')];
       pend.step = 'name';
       pend.faction = faction;
       return [reply(`You chose ${FACTION_LABEL[faction]}. Now send your captain name (${RULES.NAME_MIN}–${RULES.NAME_MAX} letters or numbers).`)];
@@ -261,7 +374,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     }
     if (state.names[name.toLowerCase()]) return [reply('That name is taken. Send another.')];
     const now = clock();
-    const p = createPlayer({ id: senderId, name, faction: pend.faction, now, starterQuestId: STARTER_QUEST[pend.faction] });
+    const p = createPlayer({ id: senderId, name, faction: pend.faction, now });
     state.players[senderId] = p;
     state.names[name.toLowerCase()] = senderId;
     delete state.pending[senderId];
@@ -272,20 +385,26 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     ];
   }
 
+  // Guided first message: identity, place, people, and one clear next step. No command dump.
   function welcomeText(p) {
     const starter = ISLANDS[p.location];
+    const giver = questGiverOf(starter);
+    const fi = FACTION_INTRO[p.faction];
+    const people = [];
+    if (giver) people.push(giver);
+    if (starter.services.includes('sword')) people.push('the Sword Dealer');
+    if (starter.services.includes('dinghy')) people.push('the Boat Dealer');
     return [
-      `🏴‍☠️ Welcome to the seas, ${p.name}.`,
-      `You start at ${starter.name} with $${p.beli}, Lv ${p.level}.`,
-      `Your first quest is already active: ${QUESTS[p.quest.id].name}.`,
+      `${fi.icon} Welcome to Grand Seas, ${p.name}!`,
+      fi.line,
       '',
-      'Tutorial — type !tutorial any time to check your progress.',
-      '• !island — your island menu (quests, hunting, shops, travel)',
-      '• !quest — your active quest',
-      '• !hunt 5 — fight five enemies on this island',
-      '• !profile — your profile · !map — the seas',
+      `You arrive at ${starter.name}, your starting port on the First Sea. Lv ${p.level} · $${p.beli}.`,
+      starter.note || 'A safe harbour where new captains begin their voyage.',
       '',
-      'Reply to any menu with its number.',
+      `People here: ${people.join(', ')}.`,
+      `Your first move: talk to ${giver} and pick a contract. Quests begin with them, not automatically.`,
+      '',
+      islandMenu(p),
     ].join('\n');
   }
 
@@ -295,29 +414,49 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   // ---------- commands ----------
+  // Progressive guidance: one current objective and what to do next, never a command checklist.
   function tutorialText(p) {
-    const t = p.tutorial;
-    const steps = [
-      [t.questsCompleted >= 1, 'Complete a quest (your starter quest is active: !hunt 5)'],
-      [t.statSpent >= 1, 'Spend a stat point (!stats)'],
-      [t.shopped, 'Visit a shop (Sword Dealer or Boat Dealer on your island)'],
-      [t.travelled, 'Sail to another island (!travel)'],
-    ];
-    return ['Tutorial progress:', ...steps.map(([ok, s]) => `${ok ? '✅' : '◻️'} ${s}`)].join('\n');
+    const t = p.tutorial || {};
+    const stage = t.stage || (t.questsCompleted >= 1 ? 'next' : p.quest ? 'hunt' : 'arrive');
+    const isl = ISLANDS[p.location];
+    const giver = questGiverOf(isl);
+    let objective;
+    switch (stage) {
+      case 'arrive':
+        objective = `Speak with ${giver || 'the Quest Giver'} on ${isl.name} and inspect a contract.`;
+        break;
+      case 'inspect':
+        objective = 'Review the objective and reward, then choose Accept or Decline.';
+        break;
+      case 'hunt':
+        if (p.quest) {
+          const q = QUESTS[p.quest.id];
+          objective = q.isBoss
+            ? `Defeat ${q.enemyName} on ${islandName(q.island)}.`
+            : `Hunt ${Math.max(0, q.count - p.quest.progress)} more ${q.enemyName} on ${islandName(q.island)} (${p.quest.progress}/${q.count}).`;
+        } else objective = `Speak with ${giver || 'the Quest Giver'} for a contract.`;
+        break;
+      case 'return':
+        objective = 'Return to the Quest Giver to report your finished contract and take another.';
+        break;
+      default:
+        objective = t.travelled
+          ? 'Take on new contracts and explore the waters you have charted.'
+          : 'Visit the Boat Dealer for a free Dinghy, then sail to a charted island.';
+    }
+    return [`Current objective: ${objective}`, `Contracts completed: ${t.questsCompleted ?? 0} · Enemies defeated: ${t.kills ?? 0}`].join('\n');
   }
 
   function helpText() {
     return [
-      'Commands (in your private chat, except !start and !profile <name>):',
-      '!start — create your captain (General Group only)',
-      '!island — island menu · !map — the seas',
-      '!quest — active quest · !abandon — drop it',
-      '!hunt [1-10] — fight enemies here',
+      'Grand Seas — private-chat commands',
+      '!island — people and places here · !map — charted waters',
+      '!quest — active contract · !abandon — give it up',
       '!stats — stats and points · !spend <melee|defense|sword> <n>',
-      '!travel — sail · !home — Home Point (Lv 30+)',
-      '!sea — sea gate · !tutorial — your progress',
+      '!travel — sailing chart · !home — Home Point (Lv 30+)',
+      '!sea — sea gate · !tutorial — your current objective',
       '!profile — your profile · !profile <name> — public profile',
-      'Reply to a menu with its number.',
+      '!help — this list · reply to a menu with its number.',
     ].join('\n');
   }
 
@@ -327,20 +466,31 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     const isl = ISLANDS[p.location];
     switch (kind) {
       case 'back': out.push(islandMenu(p)); break;
-      case 'board': { const t = boardMenu(p); out.push(t ?? 'No quests on this island.'); break; }
+      case 'giver': out.push(questGiverMenu(p)); break;
+      case 'npc': out.push(npcMenu(p, arg)); break;
+      case 'inspect':
+        if (p.tutorial.stage === 'arrive') p.tutorial.stage = 'inspect';
+        out.push(questDetailMenu(p, arg));
+        break;
+      case 'board': out.push(questGiverMenu(p)); break; // compatibility alias
       case 'accept': out.push(acceptQuest(p, arg, now)); break;
-      case 'hunt': out.push(hunt(p, Number(arg)).join('\n')); break;
+      case 'abandon': {
+        if (!p.quest) out.push('You have no active contract.');
+        else { const name = QUESTS[p.quest.id].name; p.quest = null; out.push(`Gave up: ${name}.`); }
+        break;
+      }
+      case 'hunt': out.push(hunt(p, Number(arg) || 1).join('\n'), islandMenu(p)); break;
       case 'boss': out.push(challengeBoss(p, arg, now)); break;
       case 'shop':
         if (arg === 'cutlass') {
           if (!isl.services.includes('sword')) out.push('No Sword Dealer here.');
           else if (p.owned.cutlass) out.push('You already own a Cutlass.');
           else if (p.beli < RULES.CUTLASS_PRICE) out.push(`A Cutlass costs $${RULES.CUTLASS_PRICE}. You have $${p.beli}.`);
-          else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push('Bought a Cutlass. The Sword row is now open (!stats).'); }
+          else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`Sword Dealer: "A fine Cutlass, $${RULES.CUTLASS_PRICE}. Your Sword stat is open now."`); }
         } else if (arg === 'dinghy') {
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
           else if (p.owned.dinghy) out.push('You already have a Dinghy.');
-          else { p.owned.dinghy = true; p.tutorial.shopped = true; out.push('Claimed your free Dinghy. You can sail now (!travel).'); }
+          else { p.owned.dinghy = true; p.tutorial.shopped = true; revealAround(p); out.push('Boat Dealer: "Your free Dinghy is ready. Crossroads Hub is now on your chart."'); }
         }
         break;
       case 'explore':
@@ -401,7 +551,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   function questStatus(p) {
-    if (!p.quest) return 'No active quest. Visit a quest board (!island → Quest board).';
+    if (!p.quest) return 'No active quest. Speak with your Quest Giver on this island.';
     const q = QUESTS[p.quest.id];
     const prog = q.isBoss ? `Boss: ${q.enemyName}` : `${p.quest.progress}/${q.count} ${q.enemyName}`;
     return `Active quest: ${q.name} — ${prog} · ${islandName(q.island)} · reward ${q.xp} EXP, $${q.beli}`;
@@ -521,7 +671,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   // ---------- entry point ----------
-  function handle({ channel, senderId, text, isGroup = false }) {
+  function handle({ channel, senderId, text, button = null, isGroup = false }) {
     const now = clock();
     const outs = travelNotices(now);
     const t = (text ?? '').trim();
@@ -537,7 +687,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
 
     if (channel === 'general') {
       if (state.pending[senderId] && !t.startsWith('!')) {
-        outs.push(...registrationReply(senderId, t));
+        outs.push(...registrationReply(senderId, t, button));
       } else if (t.toLowerCase() === '!start') {
         if (state.pending[senderId]) { outs.push(...startRegistration(senderId)); }
         else if (p) { outs.push(reply(`${p.name}, you already have a captain. Use !profile in your private chat.`)); }
@@ -577,7 +727,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     return out;
   }
 
-  return { handle, tick, state, _internal: { islandMenu, boardMenu, expToNextLevel } };
+  return { handle, tick, state, _internal: { islandMenu, questGiverMenu, questDetailMenu, npcMenu, expToNextLevel } };
 }
 
 export { AccessError };

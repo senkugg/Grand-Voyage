@@ -1,9 +1,10 @@
 // Player model and profile views. Pure functions, no I/O.
 import { RULES } from '../content/rules.js';
 import { expToNextLevel } from './levels.js';
-import { STARTER_BY_FACTION } from '../content/islands.js';
+import { STARTER_BY_FACTION, ISLANDS } from '../content/islands.js';
+import { QUESTS } from '../content/quests.js';
 
-export function createPlayer({ id, name, faction, now, starterQuestId }) {
+export function createPlayer({ id, name, faction, now }) {
   const start = STARTER_BY_FACTION[faction];
   if (!start) throw new Error(`unknown faction: ${faction}`);
   return {
@@ -18,8 +19,9 @@ export function createPlayer({ id, name, faction, now, starterQuestId }) {
     owned: { cutlass: false, dinghy: false },
     location: start,
     visited: [start],
+    discovered: [start],      // only the starting island is charted at first; see world.revealAround
     home: null,
-    quest: starterQuestId ? { id: starterQuestId, progress: 0 } : null,   // research §B.3: pre-activated on first join
+    quest: null,              // quests begin with the island's Quest Giver NPC, never auto-activated
     completedQuests: [],
     bossRespawn: {},          // bossId -> ms timestamp when it can be fought again
     discoveries: [],
@@ -28,7 +30,7 @@ export function createPlayer({ id, name, faction, now, starterQuestId }) {
     unlockedSeas: [1],
     travel: null,             // { to, arriveAt }
     menu: null,               // { kind, options: [{ key, label }] }
-    tutorial: { kills: 0, questsCompleted: 0, statSpent: 0, shopped: false, travelled: false },
+    tutorial: { stage: 'arrive', kills: 0, questsCompleted: 0, statSpent: 0, shopped: false, travelled: false },
     createdAt: now,
     updatedAt: now,
   };
@@ -59,7 +61,9 @@ export function ownProfileLines(p) {
     `Beli: $${p.beli} · Stat points: ${p.statPoints}`,
     `HP ${maxHp(p)} · Energy ${maxEnergy(p)}`,
     `Stats: Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword (locked)'),
-    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'} · Location: ${p.location}`,
+    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
+    `Location: ${ISLANDS[p.location]?.name ?? p.location}`,
+    p.quest ? `Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : 'Active quest: none — speak to the Quest Giver here',
   ];
 }
 

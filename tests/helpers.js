@@ -1,5 +1,6 @@
 import { createGame } from '../src/game.js';
 import { createMemoryStore } from '../src/platform/store.js';
+import { revealAround } from '../src/engine/world.js';
 
 export function makeGame(env = {}) {
   const clock = { now: 1_700_000_000_000 };
@@ -34,10 +35,29 @@ export function pick(g, senderId, key) {
 // Test setup only: place a registered player on an island and at a level.
 export function setup(g, senderId, { location, level, beli, dinghy, cutlass, key } = {}) {
   const p = g.state.players[senderId];
-  if (location) { p.location = location; if (!p.visited.includes(location)) p.visited.push(location); }
+  if (location) {
+    p.location = location;
+    if (!p.visited.includes(location)) p.visited.push(location);
+    p.discovered = Array.from(new Set([...(p.discovered || [p.location]), location]));
+  }
   if (level !== undefined) p.level = level;
   if (beli !== undefined) p.beli = beli;
-  if (dinghy !== undefined) p.owned.dinghy = dinghy;
+  if (dinghy !== undefined) { p.owned.dinghy = dinghy; if (dinghy) revealAround(p); }
   if (cutlass !== undefined) p.owned.cutlass = cutlass;
   if (key !== undefined) p.keyOwned = key;
+}
+
+// Player-facing loop helper: island → Quest Giver → inspect → accept. Returns the accept reply.
+export function acceptFromGiver(game, uid, qid) {
+  say(game, uid, '!island');
+  pick(game, uid, 'npc:quest');
+  pick(game, uid, `inspect:${qid}`);
+  return text([pick(game, uid, `accept:${qid}`)]);
+}
+
+// One hunt tap from the island menu while a contract is active here.
+export function huntOnce(game, uid) {
+  const p = game.state.players[uid];
+  if (!p.menu || !p.menu.options.some((o) => o.key === 'hunt:1')) say(game, uid, '!island');
+  return text([pick(game, uid, 'hunt:1')]);
 }
