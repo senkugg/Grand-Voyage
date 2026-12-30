@@ -165,7 +165,9 @@ start();
  */
 export function createPairServer(opts = {}) {
   const log = opts.log || ((m) => console.log(m));
-  const session = opts.session || null;
+  // Mutable: src/wa.js starts the pairing server BEFORE openSession() resolves (so /health and /pair
+  // are live while WhatsApp is connecting), then hands over the live session via attach().
+  let session = opts.session || null;
   const KEY = String(opts.key || '');
   const healthExtra = typeof opts.healthExtra === 'function' ? opts.healthExtra : null;
   const demo = !!opts.demo;
@@ -280,11 +282,14 @@ export function createPairServer(opts = {}) {
     attach(liveSession) {
       if (demoTick) { clearInterval(demoTick); demoTick = null; }
       // Re-point at the live session and push whatever it already holds.
-      Object.defineProperty(server, '_session', { value: liveSession, configurable: true });
+      session = liveSession;
       broadcast();
     },
     listen(port, host = '0.0.0.0') {
-      const P = Number(port || process.env.SERVER_PORT || process.env.PORT || 3000);
+      // Explicit 0 means "pick a free port" (used by tests); otherwise fall back to the host's env.
+      const P = (port === undefined || port === null || port === '')
+        ? Number(process.env.SERVER_PORT || process.env.PORT || 3000)
+        : Number(port);
       return new Promise((resolve) => {
         server.listen(P, host, () => {
           log('[pair] listening on ' + host + ':' + P + (demo ? ' (DEMO MODE — placeholder QR)' : ''));
