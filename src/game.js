@@ -6,6 +6,7 @@ import { RULES } from './content/rules.js';
 import { addExp, expToNextLevel } from './engine/levels.js';
 import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy, maxHp } from './engine/player.js';
 import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, seaGateStatus, compassIsland, islandName } from './engine/world.js';
+import { mapView } from './engine/mapView.js';
 import { inviteFor, AccessError } from './platform/invites.js';
 import { createConfig, SETTINGS } from './platform/config.js';
 import { dm, general, renderMenu, buttonTitle } from './platform/messages.js';
@@ -92,7 +93,11 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       if (!p || !p.menu || !p.menu.options.length) continue;
       const buttons = p.menu.options.slice(0, 10).map((o) => ({ id: `menu:${o.key}`, text: buttonTitle(o.label) }));
       const target = [...outs].reverse().find((o) => o && ((o.channel === 'dm' && o.to === id) || (o.channel === 'sea1' && o.mentions && o.mentions[0] === id)));
-      if (target) target.buttons = buttons;
+      if (target) {
+        target.buttons = buttons;
+        // Map screens carry the captain's own chart (rendered by the platform layer).
+        if (p.menu.kind === 'map') target.mapView = mapView(p);
+      }
       else if (groupMode && seaJid()) outs.push(toGroup({ ...dm(id, renderMenu(p.menu.header || '', p.menu.options)) }, p));
       else outs.push(dm(id, renderMenu(p.menu.header || '', p.menu.options)));
     }
@@ -744,7 +749,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       case 'stats': out.push(statsMenu(p)); break;
       case 'spend': out.push(spend(p, arg, Number(extra ?? 1))); break;
       case 'profile': out.push(ownProfileLines(p).join('\n')); break;
-      case 'map': out.push(mapLines(p).join('\n')); break;
+      case 'map': out.push(withMenu(p, 'map', mapLines(p).join('\n'), [{ key: 'travel', label: 'Sailing' }, { key: 'back', label: 'My island' }])); break;
       case 'quest': out.push(questStatus(p)); break;
       default: out.push('That option is not available.');
     }
