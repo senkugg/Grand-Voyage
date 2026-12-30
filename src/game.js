@@ -58,6 +58,18 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   // Menus are sent as WhatsApp buttons. The header is the message text; the options become
   // buttons attached when the turn's replies are assembled (see attachMenus).
   const menuPlayers = new Set();
+  // Keys of the island screen for this captain right now, without changing the open menu. A button from an
+  // older island message stays valid while the captain is still on that island (the group keeps old messages tappable).
+  function islandOptionKeys(p) {
+    const saved = p.menu;
+    const wasQueued = menuPlayers.has(p.id);
+    islandMenu(p);
+    const keys = p.menu.options.map((o) => o.key);
+    p.menu = saved;
+    if (!wasQueued) menuPlayers.delete(p.id);
+    return keys;
+  }
+
   function withMenu(p, kind, header, options) {
     p.menu = { kind, options, header };
     menuPlayers.add(p.id);
@@ -784,7 +796,8 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (button && typeof button.id === 'string' && button.id.startsWith('menu:')) {
       if (!p.menu) return [dm(p.id, islandMenu(p))];
       const key = button.id.slice(5);
-      if (!p.menu.options.some((o) => o.key === key)) return [dm(p.id, `That menu has changed.\n\n${islandMenu(p)}`)];
+      const current = p.menu.options.some((o) => o.key === key);
+      if (!current && key !== 'back' && !islandOptionKeys(p).includes(key)) return [dm(p.id, `That menu has changed.\n\n${islandMenu(p)}`)];
       return chooseOption(p, key, now);
     }
     if (!t.startsWith('!') && /^\d+$/.test(t)) {
