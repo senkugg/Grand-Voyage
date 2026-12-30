@@ -8,6 +8,7 @@ import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy,
 import { canTravel, startTravel, resolveTravel, mapLines, homeAvailable, seaGateStatus, islandName } from './engine/world.js';
 import { inviteFor, AccessError } from './platform/invites.js';
 import { dm, general, renderMenu } from './platform/messages.js';
+import { isOwner } from './platform/owner.js';
 
 const MIN = 60 * 1000;
 const STARTER_QUEST = { pirate: 'pirate_bandits', marine: 'marine_trainees' };
@@ -493,18 +494,6 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   // ---------- owner-only data wipe ----------
-  // Fail closed: no OWNER_PHONE/OWNER_JID in env means NOBODY can wipe.
-  // Phone JIDs are matched by digits (ignoring Baileys' :device suffix); @lid JIDs are matched
-  // only by exact OWNER_JID because their numeric id is not a phone number.
-  const digitsOf = (s) => String(s || '').split(':')[0].split('@')[0].replace(/\D/g, '');
-  const ownerPhone = digitsOf(env.OWNER_PHONE || env.OWNER_JID);
-  const ownerLid = String(env.OWNER_JID || '').split(':')[0];
-  function isOwner(senderId) {
-    if (!ownerPhone && !ownerLid.includes('@lid')) return false;
-    if (String(senderId).endsWith('@lid')) return !!ownerLid && String(senderId).split(':')[0] === ownerLid;
-    return !!ownerPhone && digitsOf(senderId) === ownerPhone;
-  }
-
   function ownerWipe(senderId, arg) {
     const target = arg.trim().toLowerCase();
     if (target === 'all') {
@@ -541,7 +530,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     // Owner-only admin command, private chat only, works even with no captain or pending signup.
     // Non-owners are ignored silently so the command is not advertised.
     if (channel === 'dm' && /^!wipe\b/i.test(t)) {
-      if (isOwner(senderId)) outs.push(...ownerWipe(senderId, t.replace(/^!wipe/i, '')));
+      if (isOwner(senderId, env)) outs.push(...ownerWipe(senderId, t.replace(/^!wipe/i, '')));
       save();
       return outs;
     }

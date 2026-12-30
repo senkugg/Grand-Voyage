@@ -14,8 +14,8 @@
 //                       prefixed 'rpg-' but never share a database with another WhatsApp bot.
 //                       Without them, state lives only on this disk.
 //   SEA1_INVITE_LINK / SEA2_INVITE_LINK  Sea invite links (placeholders are used when unset).
-//   OWNER_PHONE (or OWNER_JID)  Owner identity for the private !wipe admin command (digits only for
-//                       OWNER_PHONE, e.g. 234...). No owner set = !wipe is disabled for everyone.
+//   OWNER_PHONE (or OWNER_JID)  Owner identity for private admin commands (!wipe, !setart, !art)
+//                       (digits only for OWNER_PHONE, e.g. 234...). No owner set = disabled for everyone.
 //
 // Run exactly ONE replica. Two processes on one WhatsApp session evict each other.
 
@@ -27,6 +27,7 @@ import { createJsonStore } from './platform/store.js';
 import { openSession } from './platform/wa/session.js';
 import { createPairServer } from './platform/wa/pairServer.js';
 import { createWaAdapter } from './platform/wa/adapter.js';
+import { handleOwnerArt } from './platform/wa/ownerArt.js';
 import { createStore, createFileMirror, restoreIfMissing } from './platform/wa/store.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,10 +80,17 @@ const adapter = createWaAdapter({
 });
 
 const origOnUpsert = adapter.onUpsert;
-const onMessage = (msg, type) => {
+const onMessage = async (msg, type) => {
   if (!generalJid && msg && msg.key && String(msg.key.remoteJid || '').endsWith('@g.us')) {
     log('[wa] group seen: ' + msg.key.remoteJid + ' — set GENERAL_GROUP_JID to this value to enable the General Group');
   }
+  const handled = await handleOwnerArt(msg, {
+    env: process.env,
+    assetRoot: root,
+    log,
+    send: (to, text) => adapter.deliver([{ to, channel: 'dm', text }]),
+  });
+  if (handled) return;
   return origOnUpsert(msg, type);
 };
 

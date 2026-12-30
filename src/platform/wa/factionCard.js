@@ -23,7 +23,7 @@ function rect(w, h, color) {
 
 // Accept the configured path OR the same filename with another supported image extension, so
 // dropping in a .jpg/.jpeg without editing src/content/assets.js works out of the box.
-function resolveArtwork(assetRoot, configured) {
+export function resolveArtwork(assetRoot, configured) {
   const ext = path.extname(configured);
   const stem = ext ? configured.slice(0, -ext.length) : configured;
   const candidates = [
@@ -31,11 +31,20 @@ function resolveArtwork(assetRoot, configured) {
     stem + '.jpg', stem + '.jpeg', stem + '.png',
     stem + '.JPG', stem + '.JPEG', stem + '.PNG',
   ];
+  // Prefer the most recently modified file, so adding a new .jpg alongside an old .png wins.
+  let best = null;
   for (const c of candidates) {
     const full = path.resolve(assetRoot, c);
-    if (fs.existsSync(full)) return full;
+    if (!fs.existsSync(full)) continue;
+    const st = fs.statSync(full);
+    if (!st.isFile()) continue;
+    if (!best || st.mtimeMs > best.mtimeMs) best = { full, mtimeMs: st.mtimeMs };
   }
-  return null;
+  return best ? best.full : null;
+}
+
+export function invalidateFactionCard() {
+  cache.clear();
 }
 
 /**
