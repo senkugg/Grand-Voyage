@@ -12,7 +12,7 @@ test('Pirate Starter menu: Quest Giver, Sword and Boat dealers, travel, stats, p
   const out = say(game, 'u1', '!island');
   assert.match(text(out), /Rustwater Cove/);
   const keys = keysAt(game, 'u1');
-  for (const k of ['npc:quest', 'npc:sword', 'npc:boat', 'travel', 'stats', 'profile', 'map']) {
+  for (const k of ['npc:quest', 'npc:sword', 'npc:boat', 'travel', 'stats', 'profile']) {
     assert.ok(keys.includes(k), `missing ${k}`);
   }
   assert.ok(!keys.some((k) => k.startsWith('hunt')), 'hunting is started from the Quest Giver, not the island list');
@@ -60,12 +60,12 @@ test('Quest Giver lists only contracts on this island, locked ones shown by coun
   const giver = text([pick(game, 'u1', 'npc:quest')]);
   assert.match(giver, /Looking for work/);
   assert.ok(!keysAt(game, 'u1').includes('inspect:jungle_monkeys'), 'Lv 10 contract hidden at Lv 9');
-  assert.match(giver, /require a higher level/);
+  assert.match(giver, /need a higher level/);
   setup(game, 'u1', { level: 10 });
   say(game, 'u1', '!island');
   pick(game, 'u1', 'npc:quest');
   const detail = text([pick(game, 'u1', 'inspect:jungle_monkeys')]);
-  assert.match(detail, /Contract: Monkey cull/);
+  assert.match(detail, /Monkey cull/);
   assert.match(detail, /Objective: Defeat/);
   assert.match(detail, /Reward: \d+ EXP · \$\d+/);
   assert.match(detail, /Take this contract\?/);

@@ -96,7 +96,7 @@ test('profile: own view shows Beli, public view hides private fields (privacy)',
   register(game, 'u1', '1', 'Ada Ross');
   assert.match(text(say(game, 'u1', '!profile')), /Beli: \$100/);
   const pub = text(say(game, 'u2', '!profile Ada Ross', 'general'));
-  assert.match(pub, /Ada Ross \(Pirate\)/);
+  assert.match(pub, /Ada Ross[\s\S]*Pirate/);
   assert.match(pub, /Level 1/);
   assert.doesNotMatch(pub, /Beli|Location|Rustwater|Quest/);
   assert.match(text(say(game, 'u2', '!profile Nobody', 'general')), /No captain by that name/);

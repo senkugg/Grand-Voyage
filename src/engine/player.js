@@ -55,7 +55,7 @@ export function statRows(p) {
 export function ownProfileLines(p) {
   const need = expToNextLevel(p.level);
   return [
-    `🏴 ${p.name} (${p.faction === 'pirate' ? 'Pirate' : 'Marine'})`,
+    `${p.faction === 'pirate' ? '🏴‍☠️' : '⚓'} *${p.name}* · ${p.faction === 'pirate' ? 'Pirate' : 'Marine'}`,
     `Level ${p.level}/${RULES.FIRST_SEA_LEVEL_CAP} · EXP ${p.exp}/${need} to next level`,
     `Beli: $${p.beli} · Stat points: ${p.statPoints}`,
     `HP ${maxHp(p)} · Energy ${maxEnergy(p)}`,

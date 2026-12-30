@@ -79,10 +79,10 @@ test('!start sends ONE WhatsApp native-flow interactiveMessage with header image
   assert.equal(sent[0].jid, GROUP);
   const content = sent[0].content;
   assert.ok(content.replyButtons, 'uses Baileys replyButtons');
-  assert.match(content.replyButtons.body, /WELCOME TO GRAND SEAS!/);
-  assert.match(content.replyButtons.body, /CHOOSE YOUR SIDE/);
-  assert.match(content.replyButtons.body, /PIRATES — Defy the Marines\./);
-  assert.match(content.replyButtons.body, /MARINES — Defend the seas\./);
+  assert.match(content.replyButtons.body, /WELCOME TO GRAND SEAS/);
+  assert.match(content.replyButtons.body, /Choose your side/);
+  assert.match(content.replyButtons.body, /Pirates\* — Free sailors/);
+  assert.match(content.replyButtons.body, /Marines\* — Sworn protectors/);
   assert.ok(Buffer.isBuffer(content.replyButtons.header.image));
   assert.deepEqual(content.replyButtons.buttons, [
     { id: 'faction:pirate', text: 'Choose Pirates' },
@@ -172,7 +172,7 @@ test('if interactive buttons are rejected, falls back honestly to the card + pla
 test('existing numbered and typed faction replies remain valid', () => {
   const { game } = makeGame();
   say(game, 'u1', '!start', 'general');
-  assert.match(text(say(game, 'u1', '1', 'general')), /You chose Pirates/);
+  assert.match(text(say(game, 'u1', '1', 'general')), /Pirates welcome you/);
   say(game, 'u2', '!start', 'general');
-  assert.match(text(say(game, 'u2', '2', 'general')), /You chose Marines/);
+  assert.match(text(say(game, 'u2', '2', 'general')), /Marines welcome you/);
 });

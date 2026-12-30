@@ -35,6 +35,7 @@ import { openSession } from './platform/wa/session.js';
 import { createPairServer } from './platform/wa/pairServer.js';
 import { createWaAdapter } from './platform/wa/adapter.js';
 import { handleOwnerArt } from './platform/wa/ownerArt.js';
+import { isOwner } from './platform/owner.js';
 import { createStore, createFileMirror, restoreIfMissing } from './platform/wa/store.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,9 +98,29 @@ const adapter = createWaAdapter({
 });
 
 const origOnUpsert = adapter.onUpsert;
+// Group JIDs the bot has seen this run (messages and membership events). Owner-only: !groups lists them
+// so the owner can copy the right JID into !set general_group / sea1_group. Not persisted.
+const seenGroups = new Map();
+const noteGroup = (jid, how) => {
+  if (!jid || !String(jid).endsWith('@g.us') || seenGroups.has(jid)) return;
+  seenGroups.set(jid, how);
+  log('[wa] group seen: ' + jid + ' (' + how + ')');
+};
+const groupsReply = () => {
+  if (!seenGroups.size) return 'No group seen yet since the bot started. Send any message in a group, then send !groups again.';
+  const lines = ['📋 Groups the bot has seen (copy a JID into !set general_group or !set sea1_group):'];
+  for (const [jid, how] of seenGroups) lines.push('• ' + jid + ' — ' + how);
+  return lines.join('\n');
+};
 const onMessage = async (msg, type) => {
-  if (!generalJidOf() && msg && msg.key && String(msg.key.remoteJid || '').endsWith('@g.us')) {
-    log('[wa] group seen: ' + msg.key.remoteJid + ' — set GENERAL_GROUP_JID to this value to enable the General Group');
+  const jid = msg && msg.key && msg.key.remoteJid;
+  if (jid && String(jid).endsWith('@g.us')) noteGroup(jid, 'message');
+  if (jid && !String(jid).endsWith('@g.us') && /^\s*!groups\s*$/i.test(String((msg.message && (msg.message.conversation || (msg.message.extendedTextMessage || {}).text)) || ''))) {
+    const sender = msg.key.remoteJidAlt || jid;
+    if (isOwner(jid, process.env) || isOwner(sender, process.env)) {
+      await adapter.deliver([{ to: jid, channel: 'dm', text: groupsReply() }]);
+    }
+    return;
   }
   const handled = await handleOwnerArt(msg, {
     env: process.env,
@@ -136,6 +157,7 @@ session = await openSession({
   onFatal: (code, label) => log('[wa] fatal session event: ' + label),
   onMessage,
   onGroupUpdate: async (u) => {
+    if (u && u.id) noteGroup(u.id, 'membership');
     // Log group membership changes so the owner can copy the First Sea JID if SEA1_GROUP_JID is unset.
     log('[wa] group update ' + (u && u.id) + ' action=' + (u && u.action) + ' count=' + ((u && u.participants || []).length));
     adapter.deliver(game.handleGroupUpdate(u));
