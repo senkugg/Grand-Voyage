@@ -5,7 +5,7 @@ import { QUESTS, BOSSES, ENEMIES, ENEMIES_ON } from './content/quests.js';
 import { RULES } from './content/rules.js';
 import { addExp, expToNextLevel } from './engine/levels.js';
 import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy, maxHp } from './engine/player.js';
-import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, seaGateStatus, compassIsland, islandName } from './engine/world.js';
+import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, seaGateStatus, compassIsland, compassTarget, isCharted, islandName } from './engine/world.js';
 import { mapView } from './engine/mapView.js';
 import { inviteFor, AccessError } from './platform/invites.js';
 import { createConfig, SETTINGS } from './platform/config.js';
@@ -379,7 +379,11 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (beli) p.beli += beli;
     if (xp) {
       const r = addExp(p, boostedXp(p, xp));
-      if (r.levelsGained) lines.push(`⬆️ LEVEL UP! Lv ${r.from} → Lv ${r.to} (+${r.levelsGained * RULES.STAT_POINTS_PER_LEVEL} stat points)`);
+      if (r.levelsGained) {
+        lines.push(`⬆️ LEVEL UP! Lv ${r.from} → Lv ${r.to} (+${r.levelsGained * RULES.STAT_POINTS_PER_LEVEL} stat points)`);
+        const hint = compassHint(p);
+        if (hint) lines.push(hint);
+      }
       if (r.capped && r.levelsGained) lines.push(`🏁 First Sea cap reached (Lv ${RULES.FIRST_SEA_LEVEL_CAP}). Check !sea.`);
     }
     return lines;
@@ -743,10 +747,22 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   function compassText(p) {
-    const id = compassIsland(p);
-    if (!id) return 'Your compass has no charted island yet. Buy a boat and sail to explore.';
-    if (id === p.location) return `🧭 ${ISLANDS[id].name} suits your level (Lv ${ISLANDS[id].band[0]}–${ISLANDS[id].band[1]}). Speak with the Quest Giver here.`;
-    return `🧭 Next suitable island: ${ISLANDS[id].name} (Lv ${ISLANDS[id].band[0]}–${ISLANDS[id].band[1]}). Sail there from the Boat Dealer.`;
+    const t = compassTarget(p);
+    if (!t) return 'Your compass has no suitable island yet. Keep sailing to explore.';
+    if (!t.charted) return '🧭 Your next suitable island is not on your chart yet. Sail to a neighbouring island to chart it.';
+    const isl = ISLANDS[t.id];
+    const band = `Lv ${isl.band[0]}–${isl.band[1]}`;
+    if (t.id === p.location) return `🧭 ${isl.name} suits your level (${band}). Speak with the Quest Giver here.`;
+    return `🧭 Next suitable island: ${isl.name} (${band}). Sail there from the Boat Dealer.`;
+  }
+
+  // One line for the compass, used in level-up messages.
+  function compassHint(p) {
+    const t = compassTarget(p);
+    if (!t) return null;
+    if (!t.charted) return '🧭 Compass: your next suitable island is not on your chart yet. Sail to a neighbouring island to chart it.';
+    const isl = ISLANDS[t.id];
+    return `🧭 Compass: ${isl.name} suits your level (Lv ${isl.band[0]}–${isl.band[1]}).`;
   }
 
   // !quest: the contract status plus the next step as buttons (only buttons this screen can use).
