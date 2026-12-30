@@ -67,7 +67,7 @@ export const BOSSES = {
   saw: { id: 'saw', name: 'The Saw', level: 100, island: 'middle_town' },
   // Sea-gate boss (Phase 1 §D.4 step 3): Ice Admiral, Lv 700, behind the cave's brown door + key.
   // Name is a PLACEHOLDER ("Frost Admiral").
-  frost_admiral: { id: 'frost_admiral', name: 'Frost Admiral [PLACEHOLDER]', level: 700, island: 'frozen_village', gate: true },
+  frost_admiral: { id: 'frost_admiral', name: 'Frost Admiral', level: 700, island: 'frozen_village', gate: true },
 };
 
 // Enemy types per island, derived from the quest table (only enemies that appear in quests are hunted).

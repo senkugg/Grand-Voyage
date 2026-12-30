@@ -85,3 +85,10 @@ test('every island has the fields the menus read (services, quests, discoveries,
     assert.ok(Array.isArray(isl.band) && isl.band.length === 2, `${isl.id} band`);
   }
 });
+
+test('no island or boss name shown to players carries a [PLACEHOLDER] tag', async () => {
+  const { ISLANDS } = await import('../src/content/islands.js');
+  const { BOSSES } = await import('../src/content/quests.js');
+  for (const isl of Object.values(ISLANDS)) assert.doesNotMatch(isl.name, /PLACEHOLDER/, isl.id);
+  for (const b of Object.values(BOSSES)) assert.doesNotMatch(b.name, /PLACEHOLDER/, b.id);
+});
