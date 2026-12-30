@@ -6,6 +6,8 @@ export const RULES = {
   // Research: Phase 1 §B.2, §C — spawn state.
   START_LEVEL: 1,
   START_BELI: 100,            // research: $100
+  // Research (Phase 3): Health = 5 × (Defense + 19), Energy = 5 × (Melee + 19). New captains start at 1 in each, so both read 100.
+  STAT_FORMULA_BASE: 19,
   START_HP: 100,              // research: Health 100/100
   START_ENERGY: 100,          // research: Energy 100/100
 

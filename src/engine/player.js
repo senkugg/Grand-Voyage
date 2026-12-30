@@ -15,7 +15,7 @@ export function createPlayer({ id, name, faction, now }) {
     exp: 0,
     beli: RULES.START_BELI,
     statPoints: 0,
-    stats: { melee: 0, defense: 0, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
+    stats: { melee: 1, defense: 1, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
     owned: { cutlass: false, dinghy: false, sloop: false },
     location: start,
     visited: [start],
@@ -36,10 +36,10 @@ export function createPlayer({ id, name, faction, now }) {
 }
 
 export function maxEnergy(p) {
-  return RULES.START_ENERGY + RULES.ENERGY_PER_MELEE_POINT * p.stats.melee;
+  return RULES.ENERGY_PER_MELEE_POINT * (p.stats.melee + RULES.STAT_FORMULA_BASE);
 }
 export function maxHp(p) {
-  return RULES.START_HP + RULES.HP_PER_DEFENSE_POINT * p.stats.defense;
+  return RULES.HP_PER_DEFENSE_POINT * (p.stats.defense + RULES.STAT_FORMULA_BASE);
 }
 export function statRows(p) {
   return [
