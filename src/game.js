@@ -44,7 +44,7 @@ function nameIsBlocked(name) {
   return BLOCKED_NAME_RE.test(squashed);
 }
 
-export function createGame({ store, clock = () => Date.now(), env = {}, config = null }) {
+export function createGame({ store, clock = () => Date.now(), env = {}, config = null, profilePicOf = null }) {
   const state = store.load();
   const cfg = config || createConfig({ env });
   const seaJid = () => (cfg.get('sea1_group') || {}).value || null;
@@ -224,24 +224,42 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     ]);
   }
 
+  // The captain's profile, with their picture when they have set one.
+  function profileOut(p, text) {
+    const image = typeof profilePicOf === 'function' ? profilePicOf(p.id) : null;
+    return image ? { channel: 'dm', to: p.id, text, image } : dm(p.id, text);
+  }
+
   function npcMenu(p, kind) {
     const isl = ISLANDS[p.location];
     if (kind === 'quest') return questGiverMenu(p);
+    // Shop NPCs: a name, a short line, one offer with its price and what it does, then the next step.
     if (kind === 'sword') {
       if (!isl.services.includes('sword')) return 'There is no Sword Dealer here.';
-      const opts = [];
-      if (p.owned.cutlass) return 'Sword Dealer: "You already carry a Cutlass. Train your Sword stat to wield it well."';
-      opts.push({ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` });
-      opts.push({ key: 'back', label: 'Step away' });
-      return withMenu(p, 'npc', `Sword Dealer: "A good blade opens new paths. Cutlass — $${RULES.CUTLASS_PRICE} (you have $${p.beli})."`, opts);
+      const head = '🗡️ *Sword Dealer*\n_"A good blade opens new paths, captain."_';
+      if (p.owned.cutlass) {
+        return withMenu(p, 'npc', `${head}\n\nYou already carry a Cutlass. Train your Sword stat to wield it well.`, [{ key: 'back', label: 'Back to island' }]);
+      }
+      const short = Math.max(0, RULES.CUTLASS_PRICE - p.beli);
+      const body = `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.\n\nYou have $${p.beli}` + (short ? ` · need $${short} more.` : ' · you can afford it.');
+      const opts = short ? [] : [{ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` }];
+      opts.push({ key: 'back', label: 'Back to island' });
+      return withMenu(p, 'npc', head + body, opts);
     }
     if (kind === 'boat') {
       if (!isl.services.includes('dinghy')) return 'There is no Boat Dealer here.';
+      const head = '⛵ *Boat Dealer*\n_"Every captain needs a hull. Where will you sail?"_';
       const opts = [];
-      if (!p.owned.dinghy) opts.push({ key: 'shop:dinghy', label: 'Free Dinghy' });
+      let body;
+      if (p.owned.dinghy) {
+        body = '\n\nYou already have a Dinghy. Ready to sail?';
+      } else {
+        body = '\n\n*Free Dinghy*\nYour first boat, at no cost.\nIt charts Crossroads Hub so you can sail there.';
+        opts.push({ key: 'shop:dinghy', label: 'Claim free Dinghy' });
+      }
       opts.push({ key: 'travel', label: 'Sailing chart' });
-      opts.push({ key: 'back', label: 'Step away' });
-      return withMenu(p, 'npc', 'Boat Dealer: "Every captain needs a hull. Where will you sail?"', opts);
+      opts.push({ key: 'back', label: 'Back to island' });
+      return withMenu(p, 'npc', head + body, opts);
     }
     if (kind === 'detective') {
       if (isl.id !== 'prison') return 'The Military Detective is at Stonegate Keep.';
@@ -727,7 +745,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           if (!isl.services.includes('sword')) out.push('No Sword Dealer here.');
           else if (p.owned.cutlass) out.push('You already own a Cutlass.');
           else if (p.beli < RULES.CUTLASS_PRICE) out.push(`A Cutlass costs $${RULES.CUTLASS_PRICE}. You have $${p.beli}.`);
-          else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`Sword Dealer: "A fine Cutlass, $${RULES.CUTLASS_PRICE}. Your Sword stat is open now."`); }
+          else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`✅ You bought a Cutlass for $${RULES.CUTLASS_PRICE}. Your Sword stat is open.`); out.push(npcMenu(p, 'sword')); }
         } else if (arg === 'dinghy') {
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
           else if (p.owned.dinghy) out.push('You already have a Dinghy.');
@@ -736,7 +754,8 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
             p.owned.dinghy = true; p.tutorial.shopped = true;
             const known = knownDestinations(p);
             if (!known.includes('middle_town')) known.push('middle_town');
-            out.push('Boat Dealer: "Your free Dinghy is ready. Crossroads Hub is now on your chart."');
+            out.push('✅ Your free Dinghy is ready. Crossroads Hub is now on your chart.');
+            out.push(npcMenu(p, 'boat'));
           }
         }
         break;
@@ -755,7 +774,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       case 'gate': out.push(gateAction(p, arg, now)); break;
       case 'stats': out.push(statsMenu(p)); break;
       case 'spend': out.push(spend(p, arg, Number(extra ?? 1))); break;
-      case 'profile': out.push(ownProfileLines(p).join('\n')); break;
+      case 'profile': out.push(profileOut(p, ownProfileLines(p).join('\n'))); break;
       case 'map': out.push(withMenu(p, 'map', mapLines(p).join('\n'), [{ key: 'travel', label: 'Sailing' }, { key: 'back', label: 'My island' }])); break;
       case 'quest': out.push(questStatus(p)); break;
       default: out.push('That option is not available.');
@@ -900,7 +919,8 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         if (p.tour.done) return [dm(p.id, 'You have finished the tour. Type !island to play.')];
         return [tourDm(p, p.tour.step)];
       }
-      case '!profile': return [dm(p.id, withMenu(p, 'profile', ownProfileLines(p).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
+      case '!profile': return [profileOut(p, withMenu(p, 'profile', ownProfileLines(p).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
+      case '!setpic': return [dm(p.id, 'To set your profile picture: send a photo in this private chat with the caption !setpic. JPG or PNG, any picture you like.')];
       case '!start': return [dm(p.id, 'You already have a captain. Type !profile.')];
       case '!home': return [dm(p.id, withMenu(p, 'home', 'There is no Home Point in the First Sea.', [{ key: 'back', label: 'My island' }]))];
       default: return [dm(p.id, `I don't know ${cmd} yet. Type !help to see what you can do.`)];

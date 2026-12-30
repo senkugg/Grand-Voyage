@@ -7,12 +7,13 @@ test('Sword Dealer: refused without money, bought with money, then the Sword row
   register(game, 'u1', '1');
   setup(game, 'u1', { beli: 500 });
   say(game, 'u1', '!island');
-  pick(game, 'u1', 'npc:sword');
-  assert.match(text([pick(game, 'u1', 'shop:cutlass')]), /Not enough Beli|costs \$1000/);
+  const poor = pick(game, 'u1', 'npc:sword');
+  assert.match(text([poor]), /need \$500 more/);
+  assert.ok(!game.state.players.u1.menu.options.some((o) => o.key === 'shop:cutlass'), 'no buy button you cannot afford');
   setup(game, 'u1', { beli: 1500 });
   say(game, 'u1', '!island');
   pick(game, 'u1', 'npc:sword');
-  assert.match(text([pick(game, 'u1', 'shop:cutlass')]), /Cutlass/);
+  assert.match(text([pick(game, 'u1', 'shop:cutlass')]), /bought a Cutlass/);
   assert.equal(game.state.players.u1.beli, 500);
   assert.equal(game.state.players.u1.owned.cutlass, true);
   assert.match(text(say(game, 'u1', '!stats')), /Sword\*?\s+0/);
@@ -28,6 +29,7 @@ test('Boat Dealer: free Dinghy is claimed once and reveals nearby waters', () =>
   assert.match(text([pick(game, 'u2', 'shop:dinghy')]), /free Dinghy/);
   assert.ok(game.state.players.u2.owned.dinghy);
   assert.ok(game.state.players.u2.discovered.includes('middle_town'));
+  say(game, 'u2', '!island');
   pick(game, 'u2', 'npc:boat');
   assert.ok(!game.state.players.u2.menu.options.some((o) => o.key === 'shop:dinghy'), 'option hidden once owned');
 });

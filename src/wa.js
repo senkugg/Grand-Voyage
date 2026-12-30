@@ -35,6 +35,7 @@ import { openSession } from './platform/wa/session.js';
 import { createPairServer } from './platform/wa/pairServer.js';
 import { createWaAdapter } from './platform/wa/adapter.js';
 import { handleOwnerArt } from './platform/wa/ownerArt.js';
+import { hasPlayerPic, picImageKey } from './platform/wa/playerPic.js';
 import { resolveSea1Group } from './platform/wa/sea1Group.js';
 import { isOwner } from './platform/owner.js';
 import { createStore, createFileMirror, restoreIfMissing } from './platform/wa/store.js';
@@ -79,6 +80,7 @@ for (const w of config.warnings()) log('[config] ' + w);
 log('[config] artwork folder: ' + ART_DIR + ' (owner images here survive redeploys)');
 const game = createGame({
   config,
+  profilePicOf: (id) => (hasPlayerPic(ART_DIR, id) ? picImageKey(id) : null),
   store: {
     load: () => jsonStore.load(),
     save: (s) => { jsonStore.save(s); if (stateMirror) stateMirror.schedule(); },
