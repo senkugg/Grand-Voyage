@@ -23,9 +23,20 @@ function rect(w, h, color) {
 
 // Accept the configured path OR the same filename with another supported image extension, so
 // dropping in a .jpg/.jpeg without editing src/content/assets.js works out of the box.
-export function resolveArtwork(assetRoot, configured) {
+export function resolveArtwork(assetRoot, configured, artDir = null) {
   const ext = path.extname(configured);
   const stem = ext ? configured.slice(0, -ext.length) : configured;
+  // Owner art in the persistent artDir always wins. A redeploy checks out the repo copy with a new
+  // timestamp, so comparing mtimes across the two folders would let the repo copy override the owner's upload.
+  if (artDir) {
+    const base = path.basename(stem);
+    const variants = ['.png', '.jpg', '.jpeg', '.PNG', '.JPG', '.JPEG'].map((v) => path.join(artDir, base + v));
+    const owned = variants.filter((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+    if (owned.length) {
+      owned.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+      return owned[0];
+    }
+  }
   const candidates = [
     configured,
     stem + '.jpg', stem + '.jpeg', stem + '.png',
@@ -54,9 +65,9 @@ export function invalidateFactionCard() {
  * @param {object} [opts.layout]     Canvas dimensions and colours.
  * @returns {Promise<Buffer>} PNG bytes of the combined visual.
  */
-export async function composeFactionCard({ assetRoot = process.cwd(), artwork = FACTION_ARTWORK, layout = FACTION_CARD } = {}) {
-  const leftFile = resolveArtwork(assetRoot, artwork.pirate.path);
-  const rightFile = resolveArtwork(assetRoot, artwork.marine.path);
+export async function composeFactionCard({ assetRoot = process.cwd(), artDir = null, artwork = FACTION_ARTWORK, layout = FACTION_CARD } = {}) {
+  const leftFile = resolveArtwork(assetRoot, artwork.pirate.path, artDir);
+  const rightFile = resolveArtwork(assetRoot, artwork.marine.path, artDir);
   if (!leftFile || !rightFile) {
     const expected = path.resolve(assetRoot, leftFile ? artwork.marine.path : artwork.pirate.path);
     throw new Error('faction artwork missing: ' + expected + ' (use .png, .jpg or .jpeg with the same base name)');

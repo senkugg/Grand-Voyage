@@ -116,7 +116,7 @@ test('no Home Point anywhere in the First Sea (research: NPC removed in Update 3
   const { game } = makeGame();
   register(game, 'u1', '2');
   setup(game, 'u1', { level: 30, dinghy: true, location: 'marine_start' });
-  assert.doesNotMatch(text(say(game, 'u1', '!home')), /Home Point/);
+  assert.match(text(say(game, 'u1', '!home')), /no Home Point in the First Sea/);
   say(game, 'u1', '!island');
   assert.ok(!game.state.players.u1.menu.options.some((o) => /home/i.test(o.key)));
 });

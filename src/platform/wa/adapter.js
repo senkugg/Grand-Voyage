@@ -97,10 +97,13 @@ export function destinationOf(out, generalJid, sea1Jid) {
 }
 
 // Island and faction art: a configured path may omit the extension; the first existing file wins.
-export function resolveImage(assetRoot, rel) {
-  const base = path.resolve(assetRoot, rel);
-  for (const f of [base, base + '.png', base + '.jpg', base + '.jpeg']) {
-    if (fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+// `roots` is a folder or an ordered list of folders (first match wins). A path may omit its extension.
+export function resolveImage(roots, rel) {
+  for (const root of [].concat(roots).filter(Boolean)) {
+    const base = path.resolve(root, rel);
+    for (const f of [base, base + '.png', base + '.jpg', base + '.jpeg']) {
+      if (fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+    }
   }
   return null;
 }
@@ -119,6 +122,8 @@ export function createWaAdapter(opts) {
   const generalOf = () => (typeof opts.getGeneralJid === 'function' ? opts.getGeneralJid() : null) || null;
   const sea1Of = () => (typeof opts.getSea1Jid === 'function' ? opts.getSea1Jid() : null) || null;
   const assetRoot = opts.assetRoot || process.cwd();
+  const artDir = opts.artDir || null;
+  const imageRoots = () => [artDir, assetRoot, path.join(assetRoot, 'assets')];
   const seen = new Map();   // msgId -> expiry
   const queues = new Map(); // chatJid -> promise chain
   const stats = { rx: 0, ignored: 0, tx: 0, txErr: 0, lastError: null };
@@ -152,10 +157,10 @@ export function createWaAdapter(opts) {
       // arrive as ONE cohesive WhatsApp message instead of three separate ones.
       let headerImage = null;
       if (out.factionCard) {
-        try { headerImage = await composeFactionCard({ assetRoot }); }
+        try { headerImage = await composeFactionCard({ assetRoot, artDir }); }
         catch (e) { log('[wa] faction card could not be composed: ' + ((e && e.message) || e)); }
       } else if (out.image) {
-        const file = resolveImage(assetRoot, out.image);
+        const file = resolveImage(imageRoots(), out.image);
         if (file) headerImage = fs.readFileSync(file);
         else log('[wa] image missing: ' + out.image + ' (buttons sent without artwork)');
       }
@@ -188,7 +193,7 @@ export function createWaAdapter(opts) {
     }
     let content;
     if (out.image) {
-      const file = resolveImage(assetRoot, out.image);
+      const file = resolveImage(imageRoots(), out.image);
       if (file) {
         content = { image: fs.readFileSync(file), caption: out.text || out.caption || undefined };
       } else {

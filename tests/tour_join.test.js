@@ -129,7 +129,7 @@ test('final tour step opens the island with its artwork and no placeholder text'
   for (let i = 0; i < 8; i++) outs = g.handle({ channel: 'dm', senderId: PIRATE, text: '', button: { id: 'tour:next', text: 'Next' } });
   assert.equal(g.state.players[PIRATE].tour.step, 8);
   const done = g.handle({ channel: 'dm', senderId: PIRATE, text: '', button: { id: 'tour:done', text: 'Open my island' } });
-  assert.ok(done.some((o) => o.image && o.image.startsWith('assets/islands/')), 'island screen carries artwork path');
+  assert.ok(done.some((o) => o.image && o.image.startsWith('islands/')), 'island screen carries artwork key');
   assert.equal(g.state.players[PIRATE].tour.done, true);
   assert.doesNotMatch(text(done), /PLACEHOLDER/);
 });

@@ -58,7 +58,8 @@ test('invitations: no Sea 2 link is sent or returned before unlock; access contr
   assert.match(text(out), /SEA1/);
   const p = game.state.players.u1;
   assert.throws(() => inviteFor(p, 2, { SEA2_INVITE_LINK: SEA2 }), AccessError);
-  assert.equal(inviteFor(p, 1, {}).placeholder, true);
+  assert.equal(inviteFor(p, 1, {}).missing, true);
+  assert.equal(inviteFor(p, 1, {}).link, null);
 });
 
 test('sea unlock: the gate chain opens Sea 2, congratulates privately and sends the Sea 2 invite', () => {

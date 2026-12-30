@@ -112,7 +112,6 @@ export function mapLines(p) {
     lines.push(`${isl.name} — Lv ${isl.band[0]}–${isl.band[1]} · ${status}${rec}`);
   }
   if (hidden) lines.push(`${hidden} uncharted island${hidden === 1 ? '' : 's'} — discover them by sailing.`);
-  lines.push(p.unlockedSeas.includes(2) ? 'Sea 2 — unlocked' : 'Sea 2 — 🔒 locked');
   return lines;
 }
 
