@@ -45,9 +45,9 @@ export function statRows(p) {
   return [
     { key: 'melee', label: 'Melee', value: p.stats.melee, open: true },
     { key: 'defense', label: 'Defense', value: p.stats.defense, open: true },
-    { key: 'sword', label: 'Sword', value: p.stats.sword, open: p.owned.cutlass, reason: 'Buy a Cutlass at a Sword Dealer to open this row' },
-    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Locked — a gun is needed to open this' },
-    { key: 'blox_fruit', label: 'Fruit', value: null, open: false, reason: 'Not in this version yet' },
+    { key: 'sword', label: 'Sword', value: p.stats.sword, open: p.owned.cutlass, reason: 'Buy a Cutlass to open' },
+    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Locked' },
+    { key: 'blox_fruit', label: 'Fruit', value: null, open: false, reason: 'Not in this version' },
   ];
 }
 
@@ -56,13 +56,13 @@ export function ownProfileLines(p) {
   const need = expToNextLevel(p.level);
   return [
     `${p.faction === 'pirate' ? '🏴‍☠️' : '⚓'} *${p.name}* · ${p.faction === 'pirate' ? 'Pirate' : 'Marine'}`,
-    `Level ${p.level}/${RULES.FIRST_SEA_LEVEL_CAP} · EXP ${p.exp}/${need} to next level`,
-    `Beli: $${p.beli} · Stat points: ${p.statPoints}`,
-    `HP ${maxHp(p)} · Energy ${maxEnergy(p)}`,
-    `Stats: Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword (locked)'),
-    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
-    `Location: ${ISLANDS[p.location]?.name ?? p.location}`,
-    p.quest ? `Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : 'Active quest: none — speak to the Quest Giver here',
+    `⭐ Level ${p.level}/${RULES.FIRST_SEA_LEVEL_CAP} · EXP ${p.exp}/${need}`,
+    `💰 Beli: $${p.beli} · Stat points: ${p.statPoints}`,
+    `❤️ HP ${maxHp(p)} · ⚡ Energy ${maxEnergy(p)}`,
+    `📊 Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword 🔒'),
+    `⛵ ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
+    `📍 Location: ${ISLANDS[p.location]?.name ?? p.location}`,
+    p.quest ? `🎯 Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : '🎯 No active contract — speak to the Quest Giver here',
   ];
 }
 

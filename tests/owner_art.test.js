@@ -91,3 +91,21 @@ test('!setart without a photo asks for one instead of silently failing', async (
     assert.match(replies[0], /Send your image as a photo/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('owner can upload island artwork by island id, and an unknown id is refused', async () => {
+  const dir = tmpRoot();
+  const replies = [];
+  const send = async (to, t) => replies.push({ to, t });
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+  const download = async () => jpg;
+  try {
+    assert.equal(await handleOwnerArt(msg({ text: '!setart pirate_start', image: { mimetype: 'image/jpeg' } }),
+      { env, assetRoot: dir, send, download }), true);
+    assert.equal(fs.readFileSync(path.join(dir, 'assets', 'islands', 'pirate_start.jpg')).equals(jpg), true);
+    assert.match(replies[replies.length - 1].t, /Saved artwork for Rustwater Cove/);
+    assert.equal(await handleOwnerArt(msg({ text: '!setart not_an_island', image: { mimetype: 'image/jpeg' } }),
+      { env, assetRoot: dir, send, download }), true);
+    assert.match(replies[replies.length - 1].t, /island id such as/);
+    assert.equal(fs.existsSync(path.join(dir, 'assets', 'islands', 'not_an_island.jpg')), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
