@@ -15,7 +15,7 @@ function walkToCaptain(game, uid) {
   setup(game, uid, { location: 'middle_town', level: 700, dinghy: true, key: true });
   game.state.players[uid].seaGate.gateBossDefeated = true;
   say(game, uid, '!island');
-  return pick(game, uid, 'gate:captain');
+  return pick(game, uid, 'npc:captain');
 }
 
 test('sea gate: the captain refuses below Level 700 (negative)', () => {
@@ -23,7 +23,7 @@ test('sea gate: the captain refuses below Level 700 (negative)', () => {
   register(game, 'u1', '1');
   setup(game, 'u1', { location: 'middle_town', level: 300 });
   say(game, 'u1', '!island');
-  assert.match(text([pick(game, 'u1', 'gate:captain')]), /Level 700 captains/);
+  assert.match(text([pick(game, 'u1', 'npc:captain')]), /Level 700 captains/);
 });
 
 test('sea gate: the Military Detective gives the key only at Stonegate Keep (negative elsewhere)', () => {
@@ -31,9 +31,10 @@ test('sea gate: the Military Detective gives the key only at Stonegate Keep (neg
   register(game, 'u1', '1');
   setup(game, 'u1', { location: 'jungle' });
   say(game, 'u1', '!island');
-  assert.ok(!game.state.players.u1.menu.options.some((o) => o.key === 'gate:detective'));
+  assert.ok(!game.state.players.u1.menu.options.some((o) => o.key === 'npc:detective'));
   setup(game, 'u1', { location: 'prison' });
   say(game, 'u1', '!island');
+  pick(game, 'u1', 'npc:detective');
   assert.match(text([pick(game, 'u1', 'gate:detective')]), /hands you a key/);
   assert.equal(game.state.players.u1.keyOwned, true);
 });
@@ -77,7 +78,7 @@ test('sea unlock is one-time: a second captain visit does not resend the link', 
   walkToCaptain(game, 'u1');
   setup(game, 'u1', { location: 'middle_town' });
   say(game, 'u1', '!island');
-  assert.match(text([pick(game, 'u1', 'gate:captain')]), /already unlocked Sea 2/);
+  assert.match(text([pick(game, 'u1', 'npc:captain')]), /already unlocked Sea 2/);
 });
 
 test('!sea shows the four gate steps with done/undone marks', () => {
@@ -106,7 +107,11 @@ test('persistence: state survives a restart through the JSON store (atomic write
   const clock = { now: 1_700_000_000_000 };
   const g1 = createGame({ store: createJsonStore(file), clock: () => clock.now, env: {} });
   register(g1, 'u1', '2', 'Bo Nash');
-  say(g1, 'u1', '!hunt 5');
+  say(g1, 'u1', '!island');
+  pick(g1, 'u1', 'npc:quest');
+  pick(g1, 'u1', 'inspect:marine_trainees');
+  pick(g1, 'u1', 'accept:marine_trainees');
+  for (let i = 0; i < 5 && g1.state.players.u1.quest; i++) { say(g1, 'u1', '!island'); pick(g1, 'u1', 'npc:quest'); pick(g1, 'u1', 'hunt:1'); }
   const g2 = createGame({ store: createJsonStore(file), clock: () => clock.now, env: {} });
   const p = g2.state.players.u1;
   assert.equal(p.name, 'Bo Nash');

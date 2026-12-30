@@ -27,7 +27,6 @@ export const RULES = {
   DINGHY_IS_FREE: true,
 
   // Research: Phase 1 §E — Home Point button unlocks at Level 30.
-  HOME_POINT_LEVEL: 30,
 
   // PLACEHOLDER — per-kill rewards. Research only observed ~$38–42 and ~40–43 XP per Bandit kill at Lv 1–5.
   KILL_XP: 40,

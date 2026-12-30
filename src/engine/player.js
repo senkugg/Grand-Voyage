@@ -1,9 +1,10 @@
 // Player model and profile views. Pure functions, no I/O.
 import { RULES } from '../content/rules.js';
 import { expToNextLevel } from './levels.js';
-import { STARTER_BY_FACTION } from '../content/islands.js';
+import { STARTER_BY_FACTION, ISLANDS } from '../content/islands.js';
+import { QUESTS } from '../content/quests.js';
 
-export function createPlayer({ id, name, faction, now, starterQuestId }) {
+export function createPlayer({ id, name, faction, now }) {
   const start = STARTER_BY_FACTION[faction];
   if (!start) throw new Error(`unknown faction: ${faction}`);
   return {
@@ -18,8 +19,8 @@ export function createPlayer({ id, name, faction, now, starterQuestId }) {
     owned: { cutlass: false, dinghy: false },
     location: start,
     visited: [start],
-    home: null,
-    quest: starterQuestId ? { id: starterQuestId, progress: 0 } : null,   // research §B.3: pre-activated on first join
+    discovered: [start],      // only the starting island is charted at first; see world.revealAround
+    quest: null,              // quests begin with the island's Quest Giver NPC, never auto-activated
     completedQuests: [],
     bossRespawn: {},          // bossId -> ms timestamp when it can be fought again
     discoveries: [],
@@ -28,7 +29,7 @@ export function createPlayer({ id, name, faction, now, starterQuestId }) {
     unlockedSeas: [1],
     travel: null,             // { to, arriveAt }
     menu: null,               // { kind, options: [{ key, label }] }
-    tutorial: { kills: 0, questsCompleted: 0, statSpent: 0, shopped: false, travelled: false },
+    tutorial: { stage: 'arrive', kills: 0, questsCompleted: 0, statSpent: 0, shopped: false, travelled: false },
     createdAt: now,
     updatedAt: now,
   };
@@ -45,8 +46,8 @@ export function statRows(p) {
     { key: 'melee', label: 'Melee', value: p.stats.melee, open: true },
     { key: 'defense', label: 'Defense', value: p.stats.defense, open: true },
     { key: 'sword', label: 'Sword', value: p.stats.sword, open: p.owned.cutlass, reason: 'Buy a Cutlass at a Sword Dealer to open this row' },
-    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Not in Phase 1 (gun items are not yet implemented)' },
-    { key: 'blox_fruit', label: 'Blox Fruit', value: null, open: false, reason: 'Opens when you eat a Devil Fruit — fruits are Development Phase 2+' },
+    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Locked — a gun is needed to open this' },
+    { key: 'blox_fruit', label: 'Blox Fruit', value: null, open: false, reason: 'Opens when you eat a Devil Fruit' },
   ];
 }
 
@@ -59,11 +60,13 @@ export function ownProfileLines(p) {
     `Beli: $${p.beli} · Stat points: ${p.statPoints}`,
     `HP ${maxHp(p)} · Energy ${maxEnergy(p)}`,
     `Stats: Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword (locked)'),
-    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'} · Location: ${p.location}`,
+    `Sea: ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
+    `Location: ${ISLANDS[p.location]?.name ?? p.location}`,
+    p.quest ? `Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : 'Active quest: none — speak to the Quest Giver here',
   ];
 }
 
-// Public inspection: only fields in RULES.PUBLIC_PROFILE_FIELDS. No Beli, quest, home or location.
+// Public inspection: only fields in RULES.PUBLIC_PROFILE_FIELDS. No Beli, quest or location.
 export function publicProfileLines(p) {
   const lines = [
     `🏴 ${p.name} (${p.faction === 'pirate' ? 'Pirate' : 'Marine'})`,

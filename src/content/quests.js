@@ -63,6 +63,8 @@ export const BOSSES = {
   lightning_god: { id: 'lightning_god', name: 'Lightning God', level: 575, island: 'upper_skylands' },
   cyborg: { id: 'cyborg', name: 'Cyborg', level: 675, island: 'fountain_city' },
   mob_boss: { id: 'mob_boss', name: 'Mob Boss', level: 120, island: 'hidden_cave' },
+  // Research §D.1: The Saw, Middle Town hub, Lv 100. Spawn timer is single-source (⚠️) and uses the placeholder respawn.
+  saw: { id: 'saw', name: 'The Saw', level: 100, island: 'middle_town' },
   // Sea-gate boss (Phase 1 §D.4 step 3): Ice Admiral, Lv 700, behind the cave's brown door + key.
   // Name is a PLACEHOLDER ("Frost Admiral").
   frost_admiral: { id: 'frost_admiral', name: 'Frost Admiral [PLACEHOLDER]', level: 700, island: 'frozen_village', gate: true },
