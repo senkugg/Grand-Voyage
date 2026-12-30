@@ -46,8 +46,8 @@ export function statRows(p) {
     { key: 'melee', label: 'Melee', value: p.stats.melee, open: true },
     { key: 'defense', label: 'Defense', value: p.stats.defense, open: true },
     { key: 'sword', label: 'Sword', value: p.stats.sword, open: p.owned.cutlass, reason: 'Buy a Cutlass at a Sword Dealer to open this row' },
-    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Not in Phase 1 (gun items are not yet implemented)' },
-    { key: 'blox_fruit', label: 'Blox Fruit', value: null, open: false, reason: 'Opens when you eat a Devil Fruit — fruits are Development Phase 2+' },
+    { key: 'gun', label: 'Gun', value: null, open: false, reason: 'Locked — a gun is needed to open this' },
+    { key: 'blox_fruit', label: 'Blox Fruit', value: null, open: false, reason: 'Opens when you eat a Devil Fruit' },
   ];
 }
 

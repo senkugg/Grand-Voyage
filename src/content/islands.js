@@ -67,7 +67,7 @@ export const ISLANDS = {
   },
   upper_skylands: {
     id: 'upper_skylands', name: 'Skyspire [PLACEHOLDER]', kind: 'leveling', band: [450, 625], sea: SEA_1,
-    bossId: 'sky_warlord', services: [], quests: ['spire_guards', 'spire_shanda', 'spire_warlord', 'spire_royal_squad', 'spire_royal_soldiers', 'spire_lightning'],
+    bossId: 'sky_warlord', services: [], discoveries: [], quests: ['spire_guards', 'spire_shanda', 'spire_warlord', 'spire_royal_squad', 'spire_royal_soldiers', 'spire_lightning'],
     secondBossId: 'lightning_god',
     requiresVisited: 'skylands',
     note: 'Post-Update-30 route is a portal in the Skylands (single source ⚠️). Modelled as: must have visited Cloudreach first.',

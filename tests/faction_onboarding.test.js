@@ -165,7 +165,7 @@ test('if interactive buttons are rejected, falls back honestly to the card + pla
   assert.equal(sent.length, 2);
   assert.ok(Buffer.isBuffer(sent[0].content.image), 'combined card still delivered');
   assert.equal(sent[0].content.replyButtons, undefined);
-  assert.match(sent[1].content.text, /Reply 1 for Pirates or 2 for Marines/);
+  assert.match(sent[1].content.text, /1\) Choose Pirates[\s\S]*2\) Choose Marines/);
   assert.ok(logs.some((l) => /interactive buttons failed/.test(l)));
 });
 

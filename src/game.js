@@ -7,7 +7,7 @@ import { addExp, expToNextLevel } from './engine/levels.js';
 import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy, maxHp } from './engine/player.js';
 import { canTravel, startTravel, resolveTravel, mapLines, knownDestinations, revealAround, seaGateStatus, compassIsland, islandName } from './engine/world.js';
 import { inviteFor, AccessError } from './platform/invites.js';
-import { dm, general, renderMenu } from './platform/messages.js';
+import { dm, general, renderMenu, buttonTitle } from './platform/messages.js';
 import { isOwner } from './platform/owner.js';
 
 const MIN = 60 * 1000;
@@ -43,9 +43,26 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
 
   function reply(text, extra = {}) { return general(text, extra); }
 
+  // Menus are sent as WhatsApp buttons. The header is the message text; the options become
+  // buttons attached when the turn's replies are assembled (see attachMenus).
+  const menuPlayers = new Set();
   function withMenu(p, kind, header, options) {
-    p.menu = { kind, options };
-    return renderMenu(header, options);
+    p.menu = { kind, options, header };
+    menuPlayers.add(p.id);
+    return header;
+  }
+
+  function attachMenus(outs) {
+    for (const id of menuPlayers) {
+      menuPlayers.delete(id);
+      const p = state.players[id];
+      if (!p || !p.menu || !p.menu.options.length) continue;
+      const buttons = p.menu.options.slice(0, 10).map((o) => ({ id: `menu:${o.key}`, text: buttonTitle(o.label) }));
+      const target = [...outs].reverse().find((o) => o && o.channel === 'dm' && o.to === id);
+      if (target) target.buttons = buttons;
+      else outs.push(dm(id, renderMenu(p.menu.header || '', p.menu.options)));
+    }
+    return outs;
   }
 
   function questGiverOf(isl) {
@@ -67,8 +84,8 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && q.island === p.location && !q.isBoss) opts.push({ key: 'hunt:1', label: `Hunt again (${p.quest.progress}/${q.count})` });
     const giver = questGiverOf(ISLANDS[p.location]);
-    if (giver) opts.push({ key: 'npc:quest', label: `Talk to ${giver}` });
-    opts.push({ key: 'back', label: 'Back to the island' });
+    if (giver) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
+    opts.push({ key: 'back', label: 'Back to island' });
     return withMenu(p, 'hunt', 'What next?', opts);
   }
 
@@ -76,31 +93,33 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     const isl = ISLANDS[p.location];
     const opts = [];
     const giver = questGiverOf(isl);
-    if (giver) opts.push({ key: 'npc:quest', label: `Talk to ${giver}` });
+    if (giver) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
     // Once a contract from this island is active, the way out to hunt is on the island itself.
     if (p.quest && QUESTS[p.quest.id].island === isl.id && !QUESTS[p.quest.id].isBoss) {
       const q = QUESTS[p.quest.id];
-      opts.push({ key: 'hunt:1', label: `Hunt ${q.enemyName} (${p.quest.progress}/${q.count})` });
+      opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` });
     }
-    if (isl.services.includes('sword')) opts.push({ key: 'npc:sword', label: 'Visit the Sword Dealer' });
-    if (isl.services.includes('dinghy')) opts.push({ key: 'npc:boat', label: 'Visit the Boat Dealer' });
+    if (isl.services.includes('sword')) opts.push({ key: 'npc:sword', label: 'Sword Dealer' });
+    if (isl.services.includes('dinghy')) opts.push({ key: 'npc:boat', label: 'Boat Dealer' });
     // Island bosses (Phase 1 §D.4) can be confronted on their island; quest bosses are also named in their contract.
     for (const b of Object.values(BOSSES)) {
       if (b.island === isl.id && !b.gate) {
-        opts.push({ key: `boss:${b.id}`, label: `Confront ${b.name} (Lv ${b.level})` });
+        opts.push({ key: `boss:${b.id}`, label: `Fight ${b.name}` });
       }
     }
     for (const d of isl.discoveries) {
-      if (!p.discoveries.includes(d)) opts.push({ key: `explore:${d}`, label: `Search the ${discoveryLabel(d)}` });
+      if (!p.discoveries.includes(d)) opts.push({ key: `explore:${d}`, label: `Search ${discoveryLabel(d)}` });
     }
-    if (isl.id === 'prison' && !p.keyOwned) opts.push({ key: 'npc:detective', label: 'Talk to the Military Detective' });
-    if (isl.id === 'frozen_village' && !p.seaGate.gateBossDefeated) opts.push({ key: 'gate:cave', label: 'Enter the sealed cave (needs key)' });
-    if (isl.id === 'middle_town') opts.push({ key: 'npc:captain', label: 'Speak with the Experienced Captain' });
-    opts.push({ key: 'travel', label: 'Look at the sailing chart' });
-    opts.push({ key: 'stats', label: 'Check your stats' });
-    opts.push({ key: 'profile', label: 'Check your profile' });
-    opts.push({ key: 'map', label: 'Open the sea map' });
-    const header = `📍 ${isl.name} — Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n${isl.blurb}` : '') + compassLine(p);
+    if (isl.id === 'prison' && !p.keyOwned) opts.push({ key: 'npc:detective', label: 'Military Detective' });
+    if (isl.id === 'frozen_village' && !p.seaGate.gateBossDefeated) opts.push({ key: 'gate:cave', label: 'Sealed cave' });
+    if (isl.id === 'middle_town') opts.push({ key: 'npc:captain', label: 'Experienced Captain' });
+    opts.push({ key: 'travel', label: 'Sailing chart' });
+    opts.push({ key: 'stats', label: 'My stats' });
+    opts.push({ key: 'profile', label: 'My profile' });
+    opts.push({ key: 'map', label: 'Sea map' });
+    let header = `📍 ${isl.name} — Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n${isl.blurb}` : '') + compassLine(p);
+    const contract = p.quest && QUESTS[p.quest.id].island === isl.id ? `\n🎯 ${QUESTS[p.quest.id].name}: ${QUESTS[p.quest.id].isBoss ? 'defeat ' + QUESTS[p.quest.id].enemyName : `${p.quest.progress}/${QUESTS[p.quest.id].count} ${QUESTS[p.quest.id].enemyName}`}` : '';
+    if (contract) header = header + contract;
     return withMenu(p, 'island', header.trimEnd(), opts);
   }
 
@@ -115,9 +134,9 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       const q = QUESTS[p.quest.id];
       if (q.island === p.location) {
         lines.push(`Active contract: ${q.name} — ${q.isBoss ? q.enemyName : `${p.quest.progress}/${q.count} ${q.enemyName}`}.`);
-        if (q.isBoss) opts.push({ key: `boss:${q.enemyId}`, label: `Face ${q.enemyName} (Lv ${BOSSES[q.enemyId]?.level ?? q.level})` });
-        else if (ENEMIES[q.enemyId]) opts.push({ key: 'hunt:1', label: `Head out to hunt ${q.enemyName}` });
-        opts.push({ key: 'abandon', label: 'Give up this contract' });
+        if (q.isBoss) opts.push({ key: `boss:${q.enemyId}`, label: `Fight ${q.enemyName}` });
+        else if (ENEMIES[q.enemyId]) opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` });
+        opts.push({ key: 'abandon', label: 'Give up contract' });
       } else {
         lines.push(`Current contract is on ${islandName(q.island)}: ${q.name}.`);
       }
@@ -126,7 +145,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     for (const qid of isl.quests) {
       const q = QUESTS[qid];
       if (p.level < q.level) { locked += 1; continue; }
-      opts.push({ key: `inspect:${qid}`, label: `${q.name} (Lv ${q.level})` });
+      opts.push({ key: `inspect:${qid}`, label: q.name });
     }
     if (locked) lines.push(`${locked} contract${locked === 1 ? '' : 's'} require a higher level.`);
     opts.push({ key: 'back', label: 'Step away' });
@@ -151,7 +170,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     ].join('\n');
     return withMenu(p, 'questDetail', body, [
       { key: `accept:${qid}`, label: 'Accept contract' },
-      { key: 'giver', label: 'Decline — back to the Quest Giver' },
+      { key: 'giver', label: 'Decline' },
     ]);
   }
 
@@ -162,15 +181,15 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       if (!isl.services.includes('sword')) return 'There is no Sword Dealer here.';
       const opts = [];
       if (p.owned.cutlass) return 'Sword Dealer: "You already carry a Cutlass. Train your Sword stat to wield it well."';
-      opts.push({ key: 'shop:cutlass', label: `Buy a Cutlass — $${RULES.CUTLASS_PRICE}` });
+      opts.push({ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` });
       opts.push({ key: 'back', label: 'Step away' });
       return withMenu(p, 'npc', `Sword Dealer: "A good blade opens new paths. Cutlass — $${RULES.CUTLASS_PRICE} (you have $${p.beli})."`, opts);
     }
     if (kind === 'boat') {
       if (!isl.services.includes('dinghy')) return 'There is no Boat Dealer here.';
       const opts = [];
-      if (!p.owned.dinghy) opts.push({ key: 'shop:dinghy', label: 'Claim a free Dinghy' });
-      opts.push({ key: 'travel', label: 'Look at the sailing chart' });
+      if (!p.owned.dinghy) opts.push({ key: 'shop:dinghy', label: 'Free Dinghy' });
+      opts.push({ key: 'travel', label: 'Sailing chart' });
       opts.push({ key: 'back', label: 'Step away' });
       return withMenu(p, 'npc', 'Boat Dealer: "Every captain needs a hull. Where will you sail?"', opts);
     }
@@ -192,9 +211,9 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     const opts = knownDestinations(p).filter((id) => id !== p.location).map((id) => {
       const isl = ISLANDS[id];
       const seen = p.visited.includes(id) ? '' : ' · charted, not visited';
-      return { key: `go:${id}`, label: `${isl.name} (Lv ${isl.band[0]}–${isl.band[1]})${seen}` };
+      return { key: `go:${id}`, label: isl.name };
     });
-    opts.push({ key: 'back', label: 'Stay on this island' });
+    opts.push({ key: 'back', label: 'Stay here' });
     return withMenu(p, 'travel', `Sailing chart — about ${RULES.TRAVEL_MINUTES} min per trip. Only charted waters are shown.`, opts);
   }
 
@@ -205,8 +224,8 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     });
     const opts = [];
     if (p.statPoints > 0) {
-      opts.push({ key: 'spend:melee:1', label: `+1 Melee (Energy +${RULES.ENERGY_PER_MELEE_POINT})` });
-      opts.push({ key: 'spend:defense:1', label: `+1 Defense (HP +${RULES.HP_PER_DEFENSE_POINT})` });
+      opts.push({ key: 'spend:melee:1', label: '+1 Melee' });
+      opts.push({ key: 'spend:defense:1', label: '+1 Defense' });
       if (p.owned.cutlass) opts.push({ key: 'spend:sword:1', label: '+1 Sword' });
     }
     opts.push({ key: 'back', label: 'Back to island' });
@@ -472,7 +491,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       '!travel — sailing chart · !compass — suggested next island',
       '!sea — sea gate · !tutorial — your current objective',
       '!profile — your profile · !profile <name> — public profile',
-      '!help — this list · reply to a menu with its number.',
+      '!help — this list · tap a button under any menu.',
     ].join('\n');
   }
 
@@ -563,7 +582,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
 
   function spend(p, stat, n) {
     if (!['melee', 'defense', 'sword'].includes(stat)) {
-      if (stat === 'gun') return '🔒 Gun is not in Phase 1.';
+      if (stat === 'gun') return '🔒 Gun is locked for now.';
       if (stat === 'blox' || stat === 'fruit' || stat === 'blox_fruit') return '🔒 Blox Fruit opens when you eat a fruit (later phase).';
       return 'Use: !spend melee|defense|sword <n>';
     }
@@ -577,7 +596,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   function seaText(p) {
-    const lines = ['⛵ Sea gate (Phase 1):', ...seaGateStatus(p).map((s) => `${s.done ? '✅' : '◻️'} ${s.step}. ${s.label}`)];
+    const lines = ['⛵ Sea gate:', ...seaGateStatus(p).map((s) => `${s.done ? '✅' : '◻️'} ${s.step}. ${s.label}`)];
     lines.push(p.unlockedSeas.includes(2) ? 'Sea 2 is unlocked. Check your private chat for its invitation.' : 'Sea 2 stays locked until all steps are done.');
     return lines.join('\n');
   }
@@ -592,15 +611,28 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     return out;
   }
 
-  function handleRegistered(p, text, channel, now) {
+  // A menu button tap (id "menu:<key>") or a typed number (fallback) both choose an option.
+  function handleRegistered(p, text, channel, now, button = null) {
     const t = text.trim();
+    if (button && typeof button.id === 'string' && button.id.startsWith('menu:')) {
+      if (!p.menu) return [dm(p.id, islandMenu(p))];
+      const key = button.id.slice(5);
+      if (!p.menu.options.some((o) => o.key === key)) return [dm(p.id, `That menu has changed.\n\n${islandMenu(p)}`)];
+      return chooseOption(p, key, now);
+    }
     if (!t.startsWith('!') && /^\d+$/.test(t)) {
       if (!p.menu) return [dm(p.id, 'No open menu. Type !island to see your options.')];
       const idx = Number(t) - 1;
       const opt = p.menu.options[idx];
-      if (!opt) return [dm(p.id, `Pick a number from 1 to ${p.menu.options.length}.`)];
+      if (!opt) return [dm(p.id, `Pick an option from 1 to ${p.menu.options.length}.`)];
+      return chooseOption(p, opt.key, now);
+    }
+    return handleCommand(p, t, channel, now);
+  }
+
+  function chooseOption(p, key, now) {
       p.menu = null;
-      const results = menuAction(p, opt.key, now);
+      const results = menuAction(p, key, now);
       const outs = [];
       for (const r of results) {
         if (r && typeof r === 'object' && r.unlock) {
@@ -613,8 +645,10 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       // Keep the player in a usable menu: if the action did not open a sub-menu, show the island menu again.
       if (!p.menu && p.location) outs.push(dm(p.id, islandMenu(p)));
       return outs.length ? outs : [dm(p.id, 'Done.')];
-    }
-    if (!t.startsWith('!')) return [dm(p.id, 'Type !help for commands, or !island for your island menu.')];
+  }
+
+  function handleCommand(p, t, channel, now) {
+    if (!t.startsWith('!')) return [dm(p.id, 'Tap a button below, or type !island for your island menu.')];
     const [cmd, ...rest] = t.split(/\s+/);
     const arg = rest.join(' ');
     switch (cmd.toLowerCase()) {
@@ -675,7 +709,11 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   // ---------- entry point ----------
-  function handle({ channel, senderId, text, button = null, isGroup = false }) {
+  function handle(args) {
+    return attachMenus(handleInner(args));
+  }
+
+  function handleInner({ channel, senderId, text, button = null, isGroup = false }) {
     const now = clock();
     const outs = travelNotices(now);
     const t = (text ?? '').trim();
@@ -718,7 +756,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       save();
       return outs;
     }
-    outs.push(...handleRegistered(p, t, channel, now));
+    outs.push(...handleRegistered(p, t, channel, now, button));
     p.updatedAt = now;
     save();
     return outs;
@@ -726,7 +764,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
 
   // Scheduler hook: call periodically; returns arrival notices for any finished voyages.
   function tick() {
-    const out = travelNotices(clock());
+    const out = attachMenus(travelNotices(clock()));
     if (out.length) save();
     return out;
   }

@@ -144,10 +144,12 @@ export function createWaAdapter(opts) {
         try { headerImage = await composeFactionCard({ assetRoot }); }
         catch (e) { log('[wa] faction card could not be composed: ' + ((e && e.message) || e)); }
       }
+      // WhatsApp allows up to 10 quick replies per message; menus are capped in game.js.
+      const buttons = out.buttons.slice(0, 10);
       const content = { replyButtons: {
-        body: out.text || '',
+        body: out.text || 'Choose an option:',
         ...(headerImage ? { header: { image: headerImage } } : {}),
-        buttons: out.buttons.map((b) => ({ id: b.id, text: b.text })),
+        buttons: buttons.map((b) => ({ id: b.id, text: b.text })),
       } };
       try {
         await withTimeout(sock.sendMessage(jid, content), timeout);
@@ -159,7 +161,9 @@ export function createWaAdapter(opts) {
           await withTimeout(sock.sendMessage(jid, { image: headerImage }), timeout);
           stats.tx += 1;
         }
-        const body = (out.text || '') + (out.factionCard ? '\n\nReply 1 for Pirates or 2 for Marines.' : '');
+        // Numbered fallback only if buttons cannot be delivered; typed numbers still work.
+        const numbered = buttons.map((b, i) => `${i + 1}) ${b.text}`).join('\n');
+        const body = [out.text || '', numbered ? `\n${numbered}\nReply with a number.` : ''].join('');
         if (body.trim()) {
           await withTimeout(sock.sendMessage(jid, { text: body }), timeout);
           stats.tx += 1;

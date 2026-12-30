@@ -95,7 +95,7 @@ test('quest completion is automatic on the final kill: no turn-in step (research
   const { game } = makeGame();
   register(game, 'u1', '1');
   acceptFromGiver(game, 'u1', 'pirate_bandits');
-  assert.match(text(say(game, 'u1', '!island')), /Hunt Rustwater Raider/);
+  assert.match(text(say(game, 'u1', '!island')), /🎯 Rustwater Raider hunt: 0\/5 Rustwater Raider/);
   let last = '';
   for (let i = 0; i < 5 && game.state.players.u1.quest; i++) last = huntOnce(game, 'u1');
   assert.match(last, /Contract complete/);
