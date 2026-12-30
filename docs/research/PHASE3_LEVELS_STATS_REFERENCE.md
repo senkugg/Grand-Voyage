@@ -45,7 +45,7 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 ## 6. Resets (reference)
 - Points return to the pool for full redistribution.
 - Reference methods: one-time codes, 2,500 fragments at a Second/Third Sea NPC, Robux [S86][S90][S78]. Our game has no fragments, no Robux and no codes yet.
-- Owner decision: no re-speccing decision made yet; note for the design stage.
+- Built: `!respec` returns Melee, Defense and Sword points to the pool (Sword mastery bonus stays). Placeholder price 500 Beli, owner to confirm. Refused while sailing. The research's fragment, Robux and code costs are not in our game.
 
 ## 7. Uncertainties and conflicts (⚠️)
 1. Cumulative EXP subtotals in the reference do not follow its own formula (only the to-2,800 total matches) [S80].
@@ -66,7 +66,26 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 16. **Health and energy base (resolved):** the owner chose to match the reference. Health = 5 × (Defense + 19), Energy = 5 × (Melee + 19). New captains start at Melee 1 and Defense 1, so both read 100. Existing captains keep their stored stats, so their Health and Energy drop by 5 until they add points.
 
 ## 8. Scope decisions (owner, after the research)
+- Sword mastery is built (Sword only; Gun and Fruit not in this version). Placeholder values, owner to confirm: +1 mastery per kill while owning a Cutlass; every 50 mastery pays +1 Sword automatically; cap 600. Mastery unlocks no moves yet.
 - First Sea cap stays at **700**. The reference's 3,000 cap belongs to later Seas.
 - Health and Energy match the reference formulas (§4, §7.16).
 - Mastery is in the Phase 3 research (§5–6), so it is in scope for Phase 3. Fist or fighting-style skills are only mentioned in the research as Melee damage, not as a separate track. Not in scope unless you add it.
 - No Roblox-specific feature (Robux, Plokster fragments, codes) is planned for our game.
+
+## 9. Build status (Phase 3, this branch)
+Automated tests only. No live WhatsApp check yet.
+
+| Research item | Status | Where |
+|---|---|---|
+| Level EXP formula ⌈2·L^2.3+84⌉ | Built (matches) | `src/engine/levels.js` |
+| First Sea cap 700 | Built (owner decision) | `src/content/rules.js` |
+| +3 stat points per level | Built | `STAT_POINTS_PER_LEVEL` |
+| Health 5×(Defense+19), Energy 5×(Melee+19) | Built (owner decision) | `src/engine/player.js` |
+| Mastery counter, cap 600, bonus points | Built, Sword only. Gain per kill and points-per-bonus are placeholders | `swordMastery` in `src/game.js` |
+| Mastery unlocks moves | Not built: no moves exist in the game | — |
+| Stat reset (`!respec`, button in stats menu) | Built. Price 500 Beli is a placeholder. Research's fragment, Robux and code costs not in game | `respec` in `src/game.js` |
+| EXP boost ×2, duration stacks, time-priced, limited stock | Built. Times, prices, stock (2 per 6h) are placeholders | `EXP_BOOST_*` in `rules.js` |
+| Low-level EXP penalty | Built. 50 levels below halves kill EXP (placeholder, owner delegated) | `killXp` in `src/game.js` |
+| Quest and kill EXP amounts | Existing values, not from research (not published) | `src/content/quests.js`, `KILL_XP` |
+
+Owner decisions still open: the placeholder values above, and whether mastery should unlock moves once moves exist.

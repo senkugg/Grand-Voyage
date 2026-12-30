@@ -17,6 +17,10 @@ export function createPlayer({ id, name, faction, now }) {
     statPoints: 0,
     stats: { melee: 1, defense: 1, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
     owned: { cutlass: false, dinghy: false, sloop: false },
+    mastery: { sword: 0 },
+    expBoostUntil: 0,         // ms timestamp; EXP is doubled while now < this
+    boostWindow: -1,          // which stock window the purchase count belongs to
+    boostBought: 0,
     location: start,
     visited: [start],
     discovered: [start],      // only the starting island is charted at first; see world.revealAround
@@ -52,7 +56,7 @@ export function statRows(p) {
 }
 
 // Full private profile (only for the owner).
-export function ownProfileLines(p) {
+export function ownProfileLines(p, now = 0) {
   const need = expToNextLevel(p.level);
   return [
     `${p.faction === 'pirate' ? '🏴‍☠️' : '⚓'} *${p.name}* · ${p.faction === 'pirate' ? 'Pirate' : 'Marine'}`,
@@ -60,6 +64,8 @@ export function ownProfileLines(p) {
     `💰 Beli: $${p.beli} · Stat points: ${p.statPoints}`,
     `❤️ HP ${maxHp(p)} · ⚡ Energy ${maxEnergy(p)}`,
     `📊 Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword 🔒'),
+    ...(p.owned.cutlass ? [`🗡️ Sword mastery ${p.mastery?.sword ?? 0}/${RULES.SWORD_MASTERY_CAP}`] : []),
+    ...((p.expBoostUntil || 0) > now ? [`⚡ EXP boost: ${Math.ceil((p.expBoostUntil - now) / 60000)} min left (×${RULES.EXP_BOOST_MULTIPLIER} EXP)`] : []),
     `⛵ ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
     `📍 Location: ${ISLANDS[p.location]?.name ?? p.location}`,
     p.quest ? `🎯 Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : '🎯 No active contract — speak to the Quest Giver here',

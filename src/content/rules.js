@@ -26,6 +26,30 @@ export const RULES = {
   // Boat prices (Blox Fruits values, used as a reference). Sloop: no PvP gate, so it is buyable now.
   // Brigade (PvP gate) and Grand Brigade (secret quest) come later.
   SLOOP_PRICE: { pirate: 300, marine: 150 },
+  // Research: Phase 3 §5–6 — Sword mastery: per-weapon counter, cap 600, pays automatic bonus Sword points.
+  // The per-kill gain and the points-per-bonus rate are PLACEHOLDERS chosen for this build (owner to confirm).
+  SWORD_MASTERY_CAP: 600,
+  SWORD_MASTERY_PER_KILL: 1,
+  SWORD_MASTERY_PER_BONUS_POINT: 50,
+  // Research: Phase 3 §6 — resets return allocated points to the pool. The research's costs (fragments, Robux, codes) do not exist here.
+  // PLACEHOLDER Beli price for !respec (owner to confirm).
+  RESPEC_PRICE_BELI: 500,
+  // Research: Phase 3 — EXP boost is always ×2 and stacks in duration only. Sold by the Sword Dealer; price rises with time.
+  // Times and prices are PLACEHOLDERS (owner to confirm).
+  EXP_BOOST_MULTIPLIER: 2,
+  EXP_BOOST_OPTIONS: [
+    { minutes: 30, price: 300 },
+    { minutes: 60, price: 550 },
+    { minutes: 120, price: 1000 },
+  ],
+  // Limited stock so boosts cannot be spammed: each captain may buy this many per window; the window restarts on a fixed clock.
+  // PLACEHOLDERS (owner to confirm).
+  EXP_BOOST_STOCK_PER_WINDOW: 2,
+  EXP_BOOST_WINDOW_MINUTES: 360,
+  // Research: Phase 3 — low-level EXP penalty. Threshold and effect are undocumented; sources claim 50–200 levels below.
+  // Our choice (owner delegated): 50 levels below the enemy, EXP from the kill halved. PLACEHOLDERS, owner may change.
+  LOW_LEVEL_EXP_THRESHOLD: 50,
+  LOW_LEVEL_EXP_FACTOR: 0.5,
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.

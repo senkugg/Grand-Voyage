@@ -237,12 +237,28 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (kind === 'sword') {
       if (!isl.services.includes('sword')) return 'There is no Sword Dealer here.';
       const head = '🗡️ *Sword Dealer*\n_"A good blade opens new paths, captain."_';
+      const opts = [];
+      let body;
       if (p.owned.cutlass) {
-        return withMenu(p, 'npc', `${head}\n\nYou already carry a Cutlass. Train your Sword stat to wield it well.`, [{ key: 'back', label: 'Back to island' }]);
+        body = '\n\nYou already carry a Cutlass. Train your Sword stat to wield it well.';
+      } else {
+        const short = Math.max(0, RULES.CUTLASS_PRICE - p.beli);
+        body = `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.\n\nYou have $${p.beli}` + (short ? ` · need $${short} more.` : ' · you can afford it.');
+        if (!short) opts.push({ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` });
       }
-      const short = Math.max(0, RULES.CUTLASS_PRICE - p.beli);
-      const body = `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.\n\nYou have $${p.beli}` + (short ? ` · need $${short} more.` : ' · you can afford it.');
-      const opts = short ? [] : [{ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` }];
+      // EXP boost: sold by time. Buying while one is active adds the minutes.
+      const now = clock();
+      const left = boostLeft(p, now);
+      const stock = boostStock(p, now);
+      body += `\n\n*EXP Boost* — ×${RULES.EXP_BOOST_MULTIPLIER} EXP for the time you buy.` + (left ? `\n⚡ Active: ${Math.ceil(left / MIN)} min left.` : '');
+      body += stock.left > 0
+        ? `\nStock: ${stock.left}/${RULES.EXP_BOOST_STOCK_PER_WINDOW} left · restocks in ${fmtWait(stock.resetsIn)}.`
+        : `\nSold out for now. Restocks in ${fmtWait(stock.resetsIn)}.`;
+      if (stock.left > 0) {
+        for (const o of RULES.EXP_BOOST_OPTIONS) {
+          if (p.beli >= o.price) opts.push({ key: `shop:boost:${o.minutes}`, label: `${o.minutes} min · $${o.price}` });
+        }
+      }
       opts.push({ key: 'back', label: 'Back to island' });
       return withMenu(p, 'npc', head + body, opts);
     }
@@ -310,6 +326,12 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       if (p.owned.cutlass) opts.push({ key: 'spend:sword:1', label: '+1 Sword' });
       if (p.statPoints >= 5) opts.push({ key: 'spend:melee:5', label: '+5 Melee' });
     }
+    // Stat reset (!respec): offered only when there is something to give back.
+    if (p.travel === null || p.travel === undefined) {
+      const bonus = Math.floor((p.mastery?.sword ?? 0) / RULES.SWORD_MASTERY_PER_BONUS_POINT);
+      const refund = (p.stats.melee - 1) + (p.stats.defense - 1) + (p.stats.sword - bonus);
+      if (refund > 0 && p.beli >= RULES.RESPEC_PRICE_BELI) opts.push({ key: 'respec:confirm', label: `Reset stats $${RULES.RESPEC_PRICE_BELI}` });
+    }
     opts.push({ key: 'back', label: 'Back to island' });
     const head = `📊 *Your stats*\n${p.statPoints > 0 ? `🟢 ${p.statPoints} point${p.statPoints === 1 ? '' : 's'} to spend` : 'No points to spend yet'}`;
     const hint = p.statPoints > 0 ? '\n\n_To add a set amount, type_ !spend melee 5 _(or defense, sword)._' : '';
@@ -326,11 +348,37 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   // Returns the list of level-up lines for a reward and applies the reward.
+  // EXP boost: time left in ms, and the EXP a gain actually produces.
+  function boostLeft(p, now) { return Math.max(0, (p.expBoostUntil || 0) - now); }
+  function boostedXp(p, xp) { return boostLeft(p, clock()) > 0 ? xp * RULES.EXP_BOOST_MULTIPLIER : xp; }
+
+  // Limited stock per captain per window, so boosts cannot be spammed.
+  const BOOST_WINDOW = RULES.EXP_BOOST_WINDOW_MINUTES * MIN;
+  const boostWindowId = (now) => Math.floor(now / BOOST_WINDOW);
+  function boostStock(p, now) {
+    const id = boostWindowId(now);
+    const bought = p.boostWindow === id ? (p.boostBought || 0) : 0;
+    return {
+      left: Math.max(0, RULES.EXP_BOOST_STOCK_PER_WINDOW - bought),
+      resetsIn: (id + 1) * BOOST_WINDOW - now,
+    };
+  }
+  function recordBoostPurchase(p, now) {
+    const id = boostWindowId(now);
+    if (p.boostWindow !== id) { p.boostWindow = id; p.boostBought = 0; }
+    p.boostBought = (p.boostBought || 0) + 1;
+  }
+  function fmtWait(ms) {
+    const h = Math.floor(ms / 3600000);
+    const m = Math.ceil((ms % 3600000) / 60000);
+    return h ? `${h}h ${m}m` : `${m}m`;
+  }
+
   function grant(p, { xp = 0, beli = 0 }) {
     const lines = [];
     if (beli) p.beli += beli;
     if (xp) {
-      const r = addExp(p, xp);
+      const r = addExp(p, boostedXp(p, xp));
       if (r.levelsGained) lines.push(`⬆️ LEVEL UP! Lv ${r.from} → Lv ${r.to} (+${r.levelsGained * RULES.STAT_POINTS_PER_LEVEL} stat points)`);
       if (r.capped && r.levelsGained) lines.push(`🏁 First Sea cap reached (Lv ${RULES.FIRST_SEA_LEVEL_CAP}). Check !sea.`);
     }
@@ -350,11 +398,19 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   // One kill of `enemy`. Returns { lines, won }.
+  // Kill EXP, halved when the enemy is far below the captain's level (low-level penalty).
+  function killXp(p, enemyLevel) {
+    const low = p.level - enemyLevel >= RULES.LOW_LEVEL_EXP_THRESHOLD;
+    return low ? Math.floor(RULES.KILL_XP * RULES.LOW_LEVEL_EXP_FACTOR) : RULES.KILL_XP;
+  }
+
   function resolveKill(p, enemy) {
     const lines = [];
     p.tutorial.kills += 1;
-    lines.push(...grant(p, { xp: RULES.KILL_XP, beli: RULES.KILL_BELI }));
-    lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${RULES.KILL_XP} EXP, +$${RULES.KILL_BELI}`);
+    const xp = killXp(p, enemy.level);
+    lines.push(...grant(p, { xp, beli: RULES.KILL_BELI }));
+    lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${boostedXp(p, xp)} EXP${boostLeft(p, clock()) ? ' (boosted)' : ''}, +$${RULES.KILL_BELI}`);
+    lines.push(...swordMastery(p));
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && !q.isBoss && q.enemyId === enemy.id && q.island === p.location) {
       p.quest.progress += 1;
@@ -362,6 +418,21 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       else lines.push(`Quest progress: ${p.quest.progress}/${q.count} ${q.enemyName}  ${'▰'.repeat(p.quest.progress)}${'▱'.repeat(q.count - p.quest.progress)}`);
     }
     return lines;
+  }
+
+  // Sword mastery: each kill with a Cutlass adds mastery (capped). Every 50 points pays +1 Sword automatically.
+  function swordMastery(p) {
+    if (!p.owned.cutlass) return [];
+    p.mastery = p.mastery || { sword: 0 };
+    const cur = p.mastery.sword;
+    if (cur >= RULES.SWORD_MASTERY_CAP) return [];
+    const next = Math.min(RULES.SWORD_MASTERY_CAP, cur + RULES.SWORD_MASTERY_PER_KILL);
+    p.mastery.sword = next;
+    const per = RULES.SWORD_MASTERY_PER_BONUS_POINT;
+    const bonus = Math.floor(next / per) - Math.floor(cur / per);
+    if (bonus <= 0) return [];
+    p.stats.sword += bonus;
+    return [`🗡️ Sword mastery ${next}/${RULES.SWORD_MASTERY_CAP}: +${bonus} Sword, added automatically.`];
   }
 
   // Hunting is tied to the active contract on this island (NPC-driven flow). One fight per call.
@@ -424,11 +495,12 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     } else {
       p.bossRespawn[bossId] = now + RULES.BOSS_RESPAWN_MINUTES * MIN;
     }
+    out.push(...swordMastery(p));
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && q.isBoss && q.enemyId === bossId && q.island === p.location) {
       out.push(...completeQuest(p, q));
     } else {
-      out.push(...grant(p, { xp: RULES.KILL_XP, beli: RULES.KILL_BELI }));
+      out.push(...grant(p, { xp: killXp(p, b.level), beli: RULES.KILL_BELI }));
     }
     return out.join('\n');
   }
@@ -697,6 +769,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       '📍 !island — your island, its people and actions',
       '⚔️ !quest — your contract · !hunt — fight for it',
       '👤 !profile — your captain card · !stats — stat points',
+      '🔁 !respec — reset your stats for a Beli fee',
       '⛵ !map — charted waters · !travel — sail · !compass — next island',
       '🎓 !tutorial — replay the guided tour',
     ].join('\n');
@@ -756,6 +829,21 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           else if (p.owned.cutlass) out.push('You already own a Cutlass.');
           else if (p.beli < RULES.CUTLASS_PRICE) out.push(`A Cutlass costs $${RULES.CUTLASS_PRICE}. You have $${p.beli}.`);
           else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`✅ You bought a Cutlass for $${RULES.CUTLASS_PRICE}. Your Sword stat is open.`); out.push(npcMenu(p, 'sword')); }
+        } else if (arg === 'boost') {
+          const minutes = Number(extra);
+          const opt = RULES.EXP_BOOST_OPTIONS.find((o) => o.minutes === minutes);
+          if (!isl.services.includes('sword')) out.push('No Sword Dealer here.');
+          else if (!opt) out.push('That boost is not sold here.');
+          else if (boostStock(p, now).left <= 0) out.push(`Sold out for you. Boosts restock in ${fmtWait(boostStock(p, now).resetsIn)}.`);
+          else if (p.beli < opt.price) out.push(`A ${minutes}-minute EXP boost costs $${opt.price}. You have $${p.beli}.`);
+          else {
+            p.beli -= opt.price;
+            recordBoostPurchase(p, now);
+            p.expBoostUntil = Math.max(now, p.expBoostUntil || 0) + minutes * MIN;
+            const total = Math.ceil(boostLeft(p, now) / MIN);
+            out.push(`✅ EXP boost bought: ×${RULES.EXP_BOOST_MULTIPLIER} EXP, ${minutes} min for $${opt.price}. ${total} min left in total.`);
+            out.push(npcMenu(p, 'sword'));
+          }
         } else if (arg === 'sloop') {
           const price = RULES.SLOOP_PRICE[p.faction];
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
@@ -789,8 +877,9 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       }
       case 'gate': out.push(gateAction(p, arg, now)); break;
       case 'stats': out.push(statsMenu(p)); break;
+      case 'respec': out.push(respec(p, arg === 'confirm')); out.push(statsMenu(p)); break;
       case 'spend': out.push(spend(p, arg, Number(extra ?? 1))); break;
-      case 'profile': out.push(profileOut(p, ownProfileLines(p).join('\n'))); break;
+      case 'profile': out.push(profileOut(p, ownProfileLines(p, now).join('\n'))); break;
       case 'map': out.push(withMenu(p, 'map', mapLines(p).join('\n'), [{ key: 'travel', label: 'Sailing' }, { key: 'back', label: 'My island' }])); break;
       case 'quest': out.push(questStatus(p)); break;
       default: out.push('That option is not available.');
@@ -844,6 +933,23 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     p.statPoints -= n;
     p.tutorial.statSpent += 1;
     return `Spent ${n} on ${stat}. Stat points left: ${p.statPoints}. Energy ${maxEnergy(p)} · HP ${maxHp(p)}.`;
+  }
+
+  // Stat reset: allocated Melee/Defense/Sword points go back to the pool. Sword mastery bonus points stay.
+  function respec(p, confirm) {
+    if (p.travel) return '⛵ You cannot reset your stats while sailing.';
+    const price = RULES.RESPEC_PRICE_BELI;
+    const bonus = Math.floor((p.mastery?.sword ?? 0) / RULES.SWORD_MASTERY_PER_BONUS_POINT);
+    const refund = (p.stats.melee - 1) + (p.stats.defense - 1) + (p.stats.sword - bonus);
+    if (refund <= 0) return 'You have no allocated points to reset.';
+    if (p.beli < price) return `A stat reset costs $${price}. You have $${p.beli}.`;
+    if (!confirm) return `Reset all allocated stats? You get ${refund} points back for $${price}.\nSword mastery bonus points stay.\nType !respec confirm to do it.`;
+    p.beli -= price;
+    p.stats.melee = 1;
+    p.stats.defense = 1;
+    p.stats.sword = bonus;
+    p.statPoints += refund;
+    return `✅ Stats reset. ${refund} points back in your pool (-$${price}). Spend them with !stats.`;
   }
 
   function seaText(p) {
@@ -923,6 +1029,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         return [dm(p.id, r.lines.join('\n') + '\n\n' + huntFollowUp(p))];
       }
       case '!stats': return [dm(p.id, statsMenu(p))];
+      case '!respec': return [dm(p.id, respec(p, arg.trim().toLowerCase() === 'confirm'))];
       case '!spend': {
         const [stat, num] = rest;
         return [dm(p.id, spend(p, (stat ?? '').toLowerCase(), Number(num ?? 1)))];
@@ -935,7 +1042,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         if (p.tour.done) return [dm(p.id, 'You have finished the tour. Type !island to play.')];
         return [tourDm(p, p.tour.step)];
       }
-      case '!profile': return [profileOut(p, withMenu(p, 'profile', ownProfileLines(p).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
+      case '!profile': return [profileOut(p, withMenu(p, 'profile', ownProfileLines(p, clock()).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
       case '!setpic': return [dm(p.id, 'To set your profile picture: send a photo in this private chat with the caption !setpic. JPG or PNG, any picture you like.')];
       case '!start': return [dm(p.id, 'You already have a captain. Type !profile.')];
       case '!home': return [dm(p.id, withMenu(p, 'home', 'There is no Home Point in the First Sea.', [{ key: 'back', label: 'My island' }]))];
