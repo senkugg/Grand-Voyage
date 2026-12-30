@@ -83,11 +83,11 @@ export function parseInbound(msg, generalJid, sea1Jid = null) {
     if (!channel) return null;
     const senderId = canonicalId(msg.key.participant, msg.key.participantAlt);
     if (!senderId) return null;
-    return { channel, senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg) };
+    return { channel, senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg), pushName: msg.pushName || '' };
   }
   if (isPrivateJid(jid)) {
     const senderId = canonicalId(jid, msg.key.remoteJidAlt);
-    return { channel: 'dm', senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg) };
+    return { channel: 'dm', senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg), pushName: msg.pushName || '' };
   }
   return null;
 }
@@ -184,7 +184,7 @@ export function createWaAdapter(opts) {
         buttons: buttons.map((b) => ({ id: b.id, text: b.text })),
       } };
       try {
-        await withTimeout(sock.sendMessage(jid, content), timeout);
+        await withTimeout(sock.sendMessage(jid, content, out.quoted ? { quoted: out.quoted } : undefined), timeout);
         stats.tx += 1;
         return;
       } catch (e) {
@@ -222,7 +222,7 @@ export function createWaAdapter(opts) {
     if (out.mentions && out.mentions.length && content.text !== undefined) {
       content.mentions = out.mentions;
     }
-    await withTimeout(sock.sendMessage(jid, content), timeout);
+    await withTimeout(sock.sendMessage(jid, content, out.quoted ? { quoted: out.quoted } : undefined), timeout);
     stats.tx += 1;
   }
 
@@ -253,13 +253,18 @@ export function createWaAdapter(opts) {
     }
     let outs;
     try {
-      outs = opts.game.handle({ channel: input.channel, senderId: input.senderId, text: input.text, button: input.button });
+      outs = opts.game.handle({ channel: input.channel, senderId: input.senderId, text: input.text, button: input.button, pushName: input.pushName });
     } catch (e) {
       stats.lastError = String(e && e.message || e);
       log('[wa] game error: ' + stats.lastError);
       outs = [{ to: input.channel === 'sea1' ? input.chatJid : input.senderId, channel: input.channel === 'general' || input.channel === 'sea1' ? input.channel : 'dm',
         text: 'Something went wrong on our side. Please try again in a moment.' }];
     }
+    // WhatsApp-style reply: the first reply in the same chat quotes the captain's message.
+    const first = (outs || []).find((o) => o && (o.channel === 'general' || o.channel === 'sea1'
+      ? destinationOf(o, generalOf(), sea1Of()) === input.chatJid
+      : (o.to === input.senderId || o.to === input.chatJid)));
+    if (first && !first.quoted) first.quoted = msg;
     deliver(outs);
   }
 

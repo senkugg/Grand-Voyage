@@ -467,7 +467,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     state.players[senderId] = p;
     state.names[name.toLowerCase()] = senderId;
     delete state.pending[senderId];
-    const tag = '@' + String(senderId).split('@')[0];
+    const tag = '@' + (curPushName || name);
     return [
       reply(`🌊 ${tag} has joined the ${FACTION_LABEL[p.faction]} as *${name}*. Welcome aboard, captain! Your first steps are in your private chat.`, { mentions: [senderId] }),
       dm(senderId, welcomeText(p)),
@@ -539,8 +539,9 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return startTour(p, { announce: true, where: 'sea1' });
   }
 
+  // Tags use the captain's WhatsApp display name (what WhatsApp shows them as), falling back to the captain name.
   function mentionTag(p) {
-    return '@' + String(p.id).split('@')[0];
+    return '@' + (p.waName || p.name);
   }
 
   function startTour(p, { announce = false, where = 'dm' } = {}) {
@@ -945,7 +946,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   // ---------- entry point ----------
+  let curPushName = '';
+  function cleanPushName(v) {
+    return String(v || '').replace(/[\u0000-\u001f\u007f@]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
   function handle(args) {
+    curPushName = cleanPushName(args.pushName);
+    const p = playerOf(args.senderId);
+    if (p && curPushName) p.waName = curPushName;
     return attachMenus(handleInner(args), args.channel === 'sea1');
   }
 
