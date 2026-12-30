@@ -60,7 +60,10 @@ const labelFor = (code) => Object.keys(DisconnectReason).find((k) => DisconnectR
  *
  * @param {object} opts
  * @param {string}  [opts.dbPath]      Session SQLite file. Default <cwd>/data/wa-session.sqlite.
- * @param {string}  [opts.driver]      'better-sqlite3' (default; already a dependency) or 'node:sqlite'.
+ * @param {string}  [opts.driver]      'node:sqlite' or 'better-sqlite3'. Auto-detected when omitted:
+ *                                     Baileys prefers better-sqlite3 if it imports, else falls back to
+ *                                     Node's built-in node:sqlite. No native build is required on hosts
+ *                                     like Bot-Hosting where compiling better-sqlite3 fails.
  * @param {function} [opts.log]        Logger. Default console.log.
  * @param {function} [opts.onQr]       Called with the current QR payload string, and with null when
  *                                     it dies. The QR ROTATES roughly every 20s and the first expires
@@ -82,13 +85,14 @@ const labelFor = (code) => Object.keys(DisconnectReason).find((k) => DisconnectR
 export async function openSession(opts = {}) {
   const log = opts.log || ((m) => console.log(m));
   const dbPath = opts.dbPath || path.join(process.cwd(), 'data', 'wa-session.sqlite');
-  const driver = opts.driver || 'better-sqlite3';
 
   // Auth state is created ONCE and reused by every reconnect: the creds are the thing that survives.
+  // Let Baileys pick the SQLite driver (better-sqlite3 if installed, else built-in node:sqlite) so
+  // hosts that cannot compile native addons still boot without a build step.
   let state, saveCreds;
   let sockWatch = null;
   try {
-    ({ state, saveCreds } = await useSqliteAuthState({ dbPath, driver }));
+    ({ state, saveCreds } = await useSqliteAuthState({ dbPath, driver: opts.driver }));
   } catch (e) {
     if (e instanceof AuthFileCorruptError || /corrupt/i.test(String(e && e.message))) {
       log('[wa] session file is CORRUPT at ' + dbPath + ' — it cannot be repaired in place.');
