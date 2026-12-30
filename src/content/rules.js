@@ -21,6 +21,9 @@ export const RULES = {
   HP_PER_DEFENSE_POINT: 5,
 
   // Research: Phase 1 §B.6 — Katana/Cutlass $1,000 at the Sword Dealer.
+  // Boat prices (Blox Fruits values, used as a reference). Sloop: no PvP gate, so it is buyable now.
+  // Brigade (PvP gate) and Grand Brigade (secret quest) come later.
+  SLOOP_PRICE: { pirate: 300, marine: 150 },
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.
