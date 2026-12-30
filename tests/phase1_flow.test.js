@@ -129,5 +129,5 @@ test('after a hunt the player gets a short what-next menu (hunt again / Quest Gi
   assert.match(out, /What next/);
   assert.doesNotMatch(out, /Sword Dealer/);
   const keys = game.state.players.u1.menu.options.map((o) => o.key);
-  assert.deepEqual(keys, ['hunt:1', 'npc:quest', 'back']);
+  assert.deepEqual(keys, ['hunt:1', 'hunt:all', 'npc:quest', 'back']);
 });

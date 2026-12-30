@@ -70,6 +70,15 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return keys;
   }
 
+  // One tap can run the whole contract's hunt (no repeated taps). Only for kill contracts, never bosses.
+  function huntAllOption(p) {
+    if (!p.quest) return null;
+    const q = QUESTS[p.quest.id];
+    if (!q || q.isBoss || q.island !== p.location) return null;
+    const left = q.count - p.quest.progress;
+    return left > 1 ? { key: 'hunt:all', label: `Hunt all (${left} left)` } : null;
+  }
+
   function withMenu(p, kind, header, options) {
     p.menu = { kind, options, header };
     menuPlayers.add(p.id);
@@ -107,7 +116,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   function huntFollowUp(p) {
     const opts = [];
     const q = p.quest ? QUESTS[p.quest.id] : null;
-    if (q && q.island === p.location && !q.isBoss) opts.push({ key: 'hunt:1', label: `Hunt again (${p.quest.progress}/${q.count})` });
+    if (q && q.island === p.location && !q.isBoss) { opts.push({ key: 'hunt:1', label: `Hunt again (${p.quest.progress}/${q.count})` }); const all = huntAllOption(p); if (all) opts.push(all); }
     const giver = questGiverOf(ISLANDS[p.location]);
     if (giver) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
     opts.push({ key: 'back', label: 'Back to island' });
@@ -122,7 +131,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     // Once a contract from this island is active, the way out to hunt is on the island itself.
     if (p.quest && QUESTS[p.quest.id].island === isl.id && !QUESTS[p.quest.id].isBoss) {
       const q = QUESTS[p.quest.id];
-      opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` });
+      { opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` }); const all = huntAllOption(p); if (all) opts.push(all); }
     }
     if (isl.services.includes('sword')) opts.push({ key: 'npc:sword', label: 'Sword Dealer' });
     if (isl.services.includes('dinghy')) opts.push({ key: 'npc:boat', label: 'Boat Dealer' });
@@ -166,7 +175,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       if (q.island === p.location) {
         lines.push(`🎯 Active: ${q.name} — ${q.isBoss ? q.enemyName : `${p.quest.progress}/${q.count} ${q.enemyName}`}`);
         if (q.isBoss) opts.push({ key: `boss:${q.enemyId}`, label: `Fight ${q.enemyName}` });
-        else if (ENEMIES[q.enemyId]) opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` });
+        else if (ENEMIES[q.enemyId]) { opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` }); const all = huntAllOption(p); if (all) opts.push(all); }
         opts.push({ key: 'abandon', label: 'Give up contract' });
       } else {
         lines.push(`Current contract is on ${islandName(q.island)}: ${q.name}.`);
@@ -266,10 +275,12 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       opts.push({ key: 'spend:melee:1', label: '+1 Melee' });
       opts.push({ key: 'spend:defense:1', label: '+1 Defense' });
       if (p.owned.cutlass) opts.push({ key: 'spend:sword:1', label: '+1 Sword' });
+      if (p.statPoints >= 5) opts.push({ key: 'spend:melee:5', label: '+5 Melee' });
     }
     opts.push({ key: 'back', label: 'Back to island' });
     const head = `📊 *Your stats*\n${p.statPoints > 0 ? `🟢 ${p.statPoints} point${p.statPoints === 1 ? '' : 's'} to spend` : 'No points to spend yet'}`;
-    return withMenu(p, 'stats', `${head}\n\n${rows.join('\n')}`, opts);
+    const hint = p.statPoints > 0 ? '\n\n_To add a set amount, type_ !spend melee 5 _(or defense, sword)._' : '';
+    return withMenu(p, 'stats', `${head}\n\n${rows.join('\n')}${hint}`, opts);
   }
 
   function discoveryLabel(d) {
@@ -339,7 +350,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const q = QUESTS[p.quest.id];
     const opts = [];
     if (q.isBoss) opts.push({ key: `boss:${q.enemyId}`, label: `Fight ${q.enemyName}` });
-    else if (q.island === p.location) opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` });
+    else if (q.island === p.location) { opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` }); const all = huntAllOption(p); if (all) opts.push(all); }
     if (questGiverOf(ISLANDS[p.location])) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
     opts.push({ key: 'back', label: 'My island' });
     return opts;
@@ -637,7 +648,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const opts = [];
     const isl = ISLANDS[p.location];
     const q = p.quest ? QUESTS[p.quest.id] : null;
-    if (q && q.island === p.location && !q.isBoss) opts.push({ key: 'hunt:1', label: 'Hunt' });
+    if (q && q.island === p.location && !q.isBoss) { opts.push({ key: 'hunt:1', label: 'Hunt' }); const all = huntAllOption(p); if (all) opts.push(all); }
     if (questGiverOf(isl)) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
     opts.push({ key: 'back', label: 'My island' });
     return withMenu(p, 'quest', questStatus(p), opts);
@@ -690,8 +701,16 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         break;
       }
       case 'hunt': {
-        const r = hunt(p);
-        out.push(r.lines.join('\n'));
+        const all = arg === 'all' && huntAllOption(p);
+        const rounds = all ? QUESTS[p.quest.id].count - p.quest.progress : 1;
+        const logs = [];
+        let r = { ok: false, lines: [] };
+        for (let i = 0; i < rounds && p.quest; i++) {
+          r = hunt(p);
+          logs.push(...r.lines);
+          if (!r.ok) break;
+        }
+        out.push(logs.join('\n'));
         if (r.ok) out.push(huntFollowUp(p));
         else if (!p.quest) out.push(questGiverMenu(p));
         break;
