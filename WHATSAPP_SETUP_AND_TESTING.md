@@ -17,7 +17,9 @@ add members; players join the group themselves.
 
 ## 2. Requirements
 
-- Node.js 20 or newer (checked here: v20.20.2).
+- Node.js 22.13 or newer (checked here: v22.22.3). No native build step: the WhatsApp session uses
+  Node's built-in `node:sqlite`, so `better-sqlite3` is not installed (it failed to compile on
+  Bot-Hosting). Baileys auto-detects the driver; `npm install` has no native addon to compile.
 - A dedicated WhatsApp account for the bot, with its phone available to scan the QR code.
 - A WhatsApp group named for the game (the "General Group"), with the bot account as a member.
 - A host that stays running. Run **exactly one** replica: two processes on one session evict each other.

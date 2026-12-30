@@ -60,7 +60,7 @@ Research used: `PHASE1_FIRST_SEA.md` (§§B–D.4, E, G), `PHASE3_LEVELS_STATS.m
 
 ## 5. Tests and results
 
-`npm test` → **60 pass, 0 fail** (`node --test tests/`, Node 20).
+`npm test` → **60 pass, 0 fail** (`node --test tests/*.test.js`, Node 22.22.3).
 
 - Game rules (success and failure): registration, faction and name rules, shops, travel, map, Home Point,
   quests, boss cooldown, death from a too-strong enemy, sea gate refusals, invite access control,
