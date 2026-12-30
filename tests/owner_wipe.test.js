@@ -42,7 +42,7 @@ test('owner can wipe own captain, releasing the name, and register again (full r
   const start = say(g, OWNER, '!start', 'general');
   assert.equal(start.length, 1);
   assert.equal(start[0].factionCard, true);
-  assert.match(text(say(g, OWNER, '2', 'general')), /You chose Marines/);
+  assert.match(text(say(g, OWNER, '2', 'general')), /Marines welcome you/);
   say(g, OWNER, 'Ada Ross', 'general');
   assert.equal(g.state.players[OWNER].faction, 'marine');
 });

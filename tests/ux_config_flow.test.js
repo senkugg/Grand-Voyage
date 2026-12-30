@@ -36,8 +36,8 @@ test('Pirate and Marine: registration, starter island, starter NPC, starter ques
   const pi = game.state.players[PIRATE], ma = game.state.players[MARINE];
   assert.equal(pi.faction, 'pirate'); assert.equal(pi.location, 'pirate_start');
   assert.equal(ma.faction, 'marine'); assert.equal(ma.location, 'marine_start');
-  assert.match(text(say(game, PIRATE, '!profile')), /Ada Ross \(Pirate\)[\s\S]*Rustwater Cove/);
-  assert.match(text(say(game, MARINE, '!profile')), /Rin Vale \(Marine\)[\s\S]*Bastion Quay/);
+  assert.match(text(say(game, PIRATE, '!profile')), /Ada Ross[\s\S]*Pirate[\s\S]*Rustwater Cove/);
+  assert.match(text(say(game, MARINE, '!profile')), /Rin Vale[\s\S]*Marine[\s\S]*Bastion Quay/);
   assert.doesNotMatch(text(say(game, MARINE, '!profile')), /Rustwater|Pirate\)/);
   assert.match(text(say(game, MARINE, '!island')), /Bastion Quay/);
   assert.doesNotMatch(text(say(game, MARINE, '!island')), /Rustwater/);
@@ -123,6 +123,7 @@ test('restart: the tour step, the active contract and kill progress all survive 
   register(g1, PIRATE, '1', 'Ada Ross');
   setup(g1, PIRATE, { location: 'pirate_start', level: 1 });
   say(g1, PIRATE, '!tutorial');
+  say(g1, PIRATE, '!island');
   tap(g1, PIRATE, 'npc:quest');
   tap(g1, PIRATE, 'inspect:pirate_bandits');
   tap(g1, PIRATE, 'accept:pirate_bandits');

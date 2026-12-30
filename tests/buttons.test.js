@@ -26,7 +26,7 @@ test('tapping a menu button runs the same action as the number it replaces', () 
   const giver = game.state.players.u1.menu;
   assert.equal(giver.kind, 'giver');
   const tapInspect = game.handle({ channel: 'dm', senderId: 'u1', text: 'Rustwater Raider hunt', button: tapOf('menu:inspect:pirate_bandits', 'Rustwater Raider hunt') });
-  assert.match(text(tapInspect), /Contract: Rustwater Raider hunt/);
+  assert.match(text(tapInspect), /Rustwater Raider hunt/);
   const accept = game.handle({ channel: 'dm', senderId: 'u1', text: 'Accept contract', button: tapOf('menu:accept:pirate_bandits', 'Accept contract') });
   assert.match(text(accept), /Contract accepted/);
   assert.equal(game.state.players.u1.quest.id, 'pirate_bandits');

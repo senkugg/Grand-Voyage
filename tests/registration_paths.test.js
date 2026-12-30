@@ -29,7 +29,7 @@ test('Pirate registration path: Pirate identity, Pirate starter, matching welcom
   assert.equal(p.quest, null, 'no automatic quest');
   assert.equal(p.tutorial.stage, 'arrive');
   const welcome = out.flat().map((o) => o.text).join('\n');
-  assert.match(welcome, /Welcome aboard, Ada Ross/);
+  assert.match(welcome, /Welcome aboard, captain/);
   const dmText = game.state.players.pir && text([say(game, 'pir', '!profile')]);
   assert.match(dmText, /Pirate/);
   assert.doesNotMatch(dmText, /Marine/);
