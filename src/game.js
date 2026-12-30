@@ -393,7 +393,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       if (!faction) return [reply(button ? 'Tap Choose Pirates or Choose Marines.' : 'Reply 1 for Pirates or 2 for Marines.')];
       pend.step = 'name';
       pend.faction = faction;
-      return [reply(`You chose ${FACTION_LABEL[faction]}. Now send your captain name (${RULES.NAME_MIN}–${RULES.NAME_MAX} letters or numbers).`)];
+      return [reply(`${FACTION_INTRO[faction].icon} You chose ${FACTION_LABEL[faction]}! What name shall the seas remember you by? Send your captain name (${RULES.NAME_MIN}–${RULES.NAME_MAX} letters or numbers).`)];
     }
     // step === 'name'
     const name = text.trim();
@@ -410,6 +410,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       reply(`Welcome aboard, ${name}! Your welcome and invitation are in your private chat.`),
       dm(senderId, welcomeText(p)),
       dm(senderId, inviteText(p, 1)),
+      ...joinedBeforeRegistration(p),
     ];
   }
 
@@ -439,6 +440,108 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   function inviteText(p, sea) {
     const inv = inviteFor(p, sea, env);
     return `🔑 Invitation to ${inv.name}: ${inv.link}${inv.placeholder ? '\n(Placeholder: the real link is not configured yet.)' : ''}`;
+  }
+
+  // ---------- First Sea join and the guided tour ----------
+  // Joining the First Sea group (SEA1_GROUP_JID) starts the tour once. A repeat join, a rejoin
+  // or a restart never restarts it: p.tour.started is saved with the player.
+  const TOUR_LAST = 8;
+
+  function seaJoinIds(participant) {
+    const ids = [];
+    if (participant && typeof participant === 'object') {
+      if (participant.phoneNumber) ids.push(String(participant.phoneNumber));
+      if (participant.id) ids.push(String(participant.id));
+    } else if (participant) ids.push(String(participant));
+    return ids;
+  }
+
+  function handleGroupUpdate(update) {
+    const seaJid = env.SEA1_GROUP_JID;
+    if (!seaJid || !update || update.id !== seaJid || update.action !== 'add') return [];
+    if (!state.seaJoins) state.seaJoins = {};
+    const outs = [];
+    for (const part of update.participants || []) {
+      const ids = seaJoinIds(part);
+      const p = ids.map((id) => state.players[id]).find(Boolean);
+      if (p) {
+        outs.push(...startTour(p, { announce: true }));
+      } else {
+        // Joined before registering: remember it so the tour starts right after registration.
+        for (const id of ids) state.seaJoins[id] = true;
+      }
+    }
+    if (outs.length || Object.keys(state.seaJoins).length) save();
+    return outs;
+  }
+
+  function joinedBeforeRegistration(p) {
+    if (!state.seaJoins || !state.seaJoins[p.id]) return [];
+    delete state.seaJoins[p.id];
+    return startTour(p, { announce: true });
+  }
+
+  function mentionTag(p) {
+    return '@' + String(p.id).split('@')[0];
+  }
+
+  function startTour(p, { announce = false } = {}) {
+    if (p.tour && p.tour.started) return [];
+    p.tour = { started: true, step: 0, done: false };
+    const outs = [];
+    const seaJid = env.SEA1_GROUP_JID;
+    if (announce && seaJid) {
+      outs.push({
+        channel: 'sea1', to: seaJid, mentions: [p.id],
+        text: `🌊 ${mentionTag(p)} — ${p.name} has arrived in the First Sea!\n${FACTION_INTRO[p.faction].icon} ${FACTION_LABEL[p.faction]} captain. Check your private chat for your guide.`,
+      });
+    }
+    outs.push(tourDm(p, 0));
+    return outs;
+  }
+
+  function tourLines(p, i) {
+    const isl = ISLANDS[p.location];
+    const giver = questGiverOf(isl);
+    const fi = FACTION_INTRO[p.faction];
+    const people = [];
+    if (giver) people.push(`• ${giver} — contracts to hunt for`);
+    if (isl.services.includes('sword')) people.push('• Sword Dealer — blades and weapons');
+    if (isl.services.includes('dinghy')) people.push('• Boat Dealer — your Dinghy and sailing');
+    switch (i) {
+      case 0: return `⚓ Welcome to the First Sea, ${p.name}!\nThis is where your voyage begins. Take the tour one step at a time.`;
+      case 1: return `${fi.icon} ${fi.line}`;
+      case 2: return `📍 You stand at ${isl.name}, your starting port.\n${isl.blurb || ''}`.trimEnd();
+      case 3: return `Around ${isl.name} you will find:\n${people.join('\n')}`;
+      case 4: return `Quests come from the Quest Giver. Open a contract to read the objective and reward, then accept it. Accepted quests finish automatically on the last kill.`;
+      case 5: return `Once a contract is active, the island shows a Hunt button. Every fight updates your kills and quest progress here.`;
+      case 6: return `Tap My profile for your captain card, and My stats to spend points as you level up.`;
+      case 7: return `🧭 The compass suggests the next island for your level.\nThe sailing chart and sea map show the islands you have charted. You chart more by sailing.`;
+      default: return `That is the basics, ${p.name}. Your island is waiting. Open it to begin.`;
+    }
+  }
+
+  function tourDm(p, i) {
+    const buttons = i >= TOUR_LAST
+      ? [{ id: 'tour:done', text: 'Open my island' }]
+      : [{ id: 'tour:next', text: 'Next' }];
+    return dm(p.id, `Tour ${i + 1}/${TOUR_LAST + 1}\n\n${tourLines(p, i)}`, { buttons });
+  }
+
+  // Button taps from the tour: tour:next advances one step, tour:done opens the island.
+  function tourButton(p, id, now) {
+    if (!p.tour || !p.tour.started) return startTour(p, { announce: false });
+    if (id === 'tour:next') {
+      p.tour.step = Math.min(p.tour.step + 1, TOUR_LAST);
+      return [tourDm(p, p.tour.step)];
+    }
+    p.tour.done = true;
+    return [islandOut(p)];
+  }
+
+  // Island screen with its artwork (assets/islands/<island>.png|jpg|jpeg; text-only if missing).
+  function islandOut(p) {
+    return dm(p.id, islandMenu(p), { image: `assets/islands/${p.location}` });
   }
 
   // ---------- commands ----------
@@ -606,7 +709,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     const out = [];
     for (const p of Object.values(state.players)) {
       const n = resolveTravel(p, now);
-      if (n) out.push(dm(p.id, `🏝️ You arrived at ${islandName(n.arrivedAt)}.\n\n${islandMenu(p)}`));
+      if (n) out.push(dm(p.id, `🏝️ You arrived at ${islandName(n.arrivedAt)}.\n\n${islandMenu(p)}`, { image: `assets/islands/${p.location}` }));
     }
     return out;
   }
@@ -614,6 +717,9 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   // A menu button tap (id "menu:<key>") or a typed number (fallback) both choose an option.
   function handleRegistered(p, text, channel, now, button = null) {
     const t = text.trim();
+    if (button && typeof button.id === 'string' && button.id.startsWith('tour:')) {
+      return tourButton(p, button.id, now);
+    }
     if (button && typeof button.id === 'string' && button.id.startsWith('menu:')) {
       if (!p.menu) return [dm(p.id, islandMenu(p))];
       const key = button.id.slice(5);
@@ -653,7 +759,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     const arg = rest.join(' ');
     switch (cmd.toLowerCase()) {
       case '!help': return [dm(p.id, helpText())];
-      case '!island': case '!here': return [dm(p.id, islandMenu(p))];
+      case '!island': case '!here': return [islandOut(p)];
       case '!map': return [dm(p.id, mapLines(p).join('\n'))];
       case '!quest': return [dm(p.id, questStatus(p))];
       case '!abandon': {
@@ -674,7 +780,11 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       case '!compass': return [dm(p.id, compassText(p))];
       case '!travel': case '!sail': return [dm(p.id, travelMenu(p))];
       case '!sea': return [dm(p.id, seaText(p))];
-      case '!tutorial': return [dm(p.id, tutorialText(p))];
+      case '!tutorial': {
+        if (!p.tour || !p.tour.started) return startTour(p, { announce: false });
+        if (p.tour.done) return [dm(p.id, 'You have finished the tour. Type !island to play.')];
+        return [tourDm(p, p.tour.step)];
+      }
       case '!profile': return [dm(p.id, ownProfileLines(p).join('\n'))];
       case '!start': return [dm(p.id, 'You already have a captain. Type !profile.')];
       default: return [dm(p.id, `Unknown command ${cmd}. Type !help.`)];
@@ -769,7 +879,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     return out;
   }
 
-  return { handle, tick, state, _internal: { islandMenu, questGiverMenu, questDetailMenu, npcMenu, expToNextLevel } };
+  return { handle, tick, handleGroupUpdate, state, _internal: { islandMenu, questGiverMenu, questDetailMenu, npcMenu, expToNextLevel } };
 }
 
 export { AccessError };

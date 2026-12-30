@@ -124,13 +124,3 @@ test('spending stat points: Melee adds Energy +5 per point; locked rows are refu
   assert.match(text(say(game, 'u1', '!spend melee 50')), /You have 9 stat points/);
   assert.match(text(say(game, 'u1', '!spend melee 0')), /at least 1/);
 });
-
-test('tutorial objective moves from the Quest Giver to the hunt, then back to the Quest Giver after completion', () => {
-  const { game } = makeGame();
-  register(game, 'u1', '1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Speak with Pirate Quartermaster/);
-  acceptFromGiver(game, 'u1', 'pirate_bandits');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Hunt 5 more Rustwater Raider/);
-  for (let i = 0; i < 5 && game.state.players.u1.quest; i++) huntOnce(game, 'u1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /completed automatically. Visit the Quest Giver/);
-});

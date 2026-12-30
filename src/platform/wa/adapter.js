@@ -90,9 +90,19 @@ export function parseInbound(msg, generalJid) {
 }
 
 /** Map a game output to the chat it should be sent to. */
-export function destinationOf(out, generalJid) {
+export function destinationOf(out, generalJid, sea1Jid) {
   if (out.channel === 'general') return generalJid;
+  if (out.channel === 'sea1') return sea1Jid || null;
   return out.to;
+}
+
+// Island and faction art: a configured path may omit the extension; the first existing file wins.
+export function resolveImage(assetRoot, rel) {
+  const base = path.resolve(assetRoot, rel);
+  for (const f of [base, base + '.png', base + '.jpg', base + '.jpeg']) {
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+  }
+  return null;
 }
 
 /**
@@ -107,6 +117,7 @@ export function createWaAdapter(opts) {
   const log = opts.log || (() => {});
   const getSock = opts.getSock;
   const generalOf = () => (typeof opts.getGeneralJid === 'function' ? opts.getGeneralJid() : null) || null;
+  const sea1Of = () => (typeof opts.getSea1Jid === 'function' ? opts.getSea1Jid() : null) || null;
   const assetRoot = opts.assetRoot || process.cwd();
   const seen = new Map();   // msgId -> expiry
   const queues = new Map(); // chatJid -> promise chain
@@ -132,7 +143,7 @@ export function createWaAdapter(opts) {
   async function sendOne(out) {
     const sock = getSock();
     if (!sock) throw new Error('socket is down');
-    const jid = destinationOf(out, generalOf());
+    const jid = destinationOf(out, generalOf(), sea1Of());
     if (!jid) throw new Error('no destination for output');
     const timeout = opts.sendTimeoutMs || SEND_TIMEOUT_MS;
     if (out.buttons && out.buttons.length) {
@@ -143,6 +154,10 @@ export function createWaAdapter(opts) {
       if (out.factionCard) {
         try { headerImage = await composeFactionCard({ assetRoot }); }
         catch (e) { log('[wa] faction card could not be composed: ' + ((e && e.message) || e)); }
+      } else if (out.image) {
+        const file = resolveImage(assetRoot, out.image);
+        if (file) headerImage = fs.readFileSync(file);
+        else log('[wa] image missing: ' + out.image + ' (buttons sent without artwork)');
       }
       // WhatsApp allows up to 10 quick replies per message; menus are capped in game.js.
       const buttons = out.buttons.slice(0, 10);
@@ -173,9 +188,9 @@ export function createWaAdapter(opts) {
     }
     let content;
     if (out.image) {
-      const file = path.resolve(assetRoot, out.image);
-      if (fs.existsSync(file)) {
-        content = { image: fs.readFileSync(file), caption: out.caption || undefined };
+      const file = resolveImage(assetRoot, out.image);
+      if (file) {
+        content = { image: fs.readFileSync(file), caption: out.text || out.caption || undefined };
       } else {
         log('[wa] image missing: ' + out.image + ' (sending text only)');
       }
@@ -185,13 +200,16 @@ export function createWaAdapter(opts) {
       if (!body) return;
       content = { text: body };
     }
+    if (out.mentions && out.mentions.length && content.text !== undefined) {
+      content.mentions = out.mentions;
+    }
     await withTimeout(sock.sendMessage(jid, content), timeout);
     stats.tx += 1;
   }
 
   function deliver(outs) {
     for (const out of outs || []) {
-      const chat = destinationOf(out, generalOf());
+      const chat = destinationOf(out, generalOf(), sea1Of());
       if (!chat) continue;
       // Image first (when present) then text, both in order for this chat.
       enqueue(chat, () => sendOne(out));

@@ -14,6 +14,8 @@
 //                       prefixed 'rpg-' but never share a database with another WhatsApp bot.
 //                       Without them, state lives only on this disk.
 //   SEA1_INVITE_LINK / SEA2_INVITE_LINK  Sea invite links (placeholders are used when unset).
+//   SEA1_GROUP_JID      The First Sea group JID (ends in @g.us). A join to this group starts the tour.
+//                       Until it is set, joins are not detected; players can type !tutorial instead.
 //   OWNER_PHONE (or OWNER_JID)  Owner identity for private admin commands (!wipe, !setart, !art)
 //                       (digits only for OWNER_PHONE, e.g. 234...). No owner set = disabled for everyone.
 //
@@ -75,6 +77,7 @@ const adapter = createWaAdapter({
   getSock: () => (session ? session.sock : null),
   game,
   getGeneralJid: () => generalJid,
+  getSea1Jid: () => process.env.SEA1_GROUP_JID || null,
   assetRoot: root,
   log,
 });
@@ -117,6 +120,11 @@ session = await openSession({
   onReady: () => { log('[wa] ready. General Group: ' + (generalJid || 'NOT SET')); },
   onFatal: (code, label) => log('[wa] fatal session event: ' + label),
   onMessage,
+  onGroupUpdate: async (u) => {
+    // Log group membership changes so the owner can copy the First Sea JID if SEA1_GROUP_JID is unset.
+    log('[wa] group update ' + (u && u.id) + ' action=' + (u && u.action) + ' count=' + ((u && u.participants || []).length));
+    adapter.deliver(game.handleGroupUpdate(u));
+  },
 });
 pair.attach(session);
 
