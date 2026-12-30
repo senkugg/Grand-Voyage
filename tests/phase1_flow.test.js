@@ -107,9 +107,14 @@ test('compass points to the next charted island for the player level (research: 
   register(game, 'u1', '1');
   assert.match(text(say(game, 'u1', '!compass')), /suits your level/);
   setup(game, 'u1', { level: 12 });
-  assert.match(text(say(game, 'u1', '!compass')), /Next suitable island: Verdant Reach|Rustwater Cove/);
-  game.state.players.u1.discovered = ['pirate_start'];
-  assert.match(text(say(game, 'u1', '!compass')), /Rustwater Cove/);
+  // Level 12 is past the starter island's band (0–10) and Verdant Reach (10–30) is not charted yet:
+  // the compass must not send the captain back to the starter island, and must not name the uncharted one.
+  const at12 = text(say(game, 'u1', '!compass'));
+  assert.doesNotMatch(at12, /Rustwater Cove/);
+  assert.doesNotMatch(at12, /Verdant Reach/);
+  assert.match(at12, /not on your chart yet/);
+  game.state.players.u1.discovered = ['pirate_start', 'jungle'];
+  assert.match(text(say(game, 'u1', '!compass')), /Next suitable island: Verdant Reach/);
 });
 
 test('compass never suggests an uncharted island (discovery)', () => {

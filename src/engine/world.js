@@ -82,17 +82,28 @@ export function revealAround(p) {
 }
 
 // Compass (Blox Fruits: the compass points to the next suitable quest location by level).
-// Only charted quest islands are suggested: the one whose band holds your level; if none is charted
-// at that band, the highest charted quest island below your level. Null if nothing is charted.
+// The target is the quest island whose level band holds the captain's level, charted or not, so a
+// captain who has outgrown the starter island is pointed at the next one. Check isCharted() before
+// sending them there. If the level is above every band, the highest band below it. Null if none.
 export function compassIsland(p) {
-  const questIslands = knownDestinations(p)
-    .map((id) => ISLANDS[id])
+  const questIslands = Object.values(ISLANDS)
     .filter((isl) => isl && isl.quests && isl.quests.length > 0);
   const inBand = questIslands.find((isl) => p.level >= isl.band[0] && p.level <= isl.band[1]);
   if (inBand) return inBand.id;
   const below = questIslands.filter((isl) => isl.band[0] <= p.level)
     .sort((a, b) => b.band[0] - a.band[0]);
   return below.length ? below[0].id : null;
+}
+
+export function isCharted(p, id) {
+  return knownDestinations(p).includes(id);
+}
+
+// What the compass may say. An uncharted target is never named (uncharted islands stay hidden).
+export function compassTarget(p) {
+  const id = compassIsland(p);
+  if (!id) return null;
+  return isCharted(p, id) ? { id, charted: true } : { id: null, charted: false };
 }
 
 // Map view: charted islands show their name and band; uncharted ones stay mystery entries.
