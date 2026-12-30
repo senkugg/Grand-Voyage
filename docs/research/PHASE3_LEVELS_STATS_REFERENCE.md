@@ -45,7 +45,7 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 ## 6. Resets (reference)
 - Points return to the pool for full redistribution.
 - Reference methods: one-time codes, 2,500 fragments at a Second/Third Sea NPC, Robux [S86][S90][S78]. Our game has no fragments, no Robux and no codes yet.
-- Owner decision: no re-speccing decision made yet; note for the design stage.
+- Built: `!respec` returns Melee, Defense and Sword points to the pool (Sword mastery bonus stays). Placeholder price 500 Beli, owner to confirm. Refused while sailing. The research's fragment, Robux and code costs are not in our game.
 
 ## 7. Uncertainties and conflicts (⚠️)
 1. Cumulative EXP subtotals in the reference do not follow its own formula (only the to-2,800 total matches) [S80].

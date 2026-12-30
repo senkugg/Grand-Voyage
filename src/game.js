@@ -863,6 +863,23 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return `Spent ${n} on ${stat}. Stat points left: ${p.statPoints}. Energy ${maxEnergy(p)} · HP ${maxHp(p)}.`;
   }
 
+  // Stat reset: allocated Melee/Defense/Sword points go back to the pool. Sword mastery bonus points stay.
+  function respec(p, confirm) {
+    if (p.travel) return '⛵ You cannot reset your stats while sailing.';
+    const price = RULES.RESPEC_PRICE_BELI;
+    const bonus = Math.floor((p.mastery?.sword ?? 0) / RULES.SWORD_MASTERY_PER_BONUS_POINT);
+    const refund = (p.stats.melee - 1) + (p.stats.defense - 1) + (p.stats.sword - bonus);
+    if (refund <= 0) return 'You have no allocated points to reset.';
+    if (p.beli < price) return `A stat reset costs $${price}. You have $${p.beli}.`;
+    if (!confirm) return `Reset all allocated stats? You get ${refund} points back for $${price}.\nSword mastery bonus points stay.\nType !respec confirm to do it.`;
+    p.beli -= price;
+    p.stats.melee = 1;
+    p.stats.defense = 1;
+    p.stats.sword = bonus;
+    p.statPoints += refund;
+    return `✅ Stats reset. ${refund} points back in your pool (-$${price}). Spend them with !stats.`;
+  }
+
   function seaText(p) {
     const lines = ['⛵ Sea gate:', ...seaGateStatus(p).map((s) => `${s.done ? '✅' : '◻️'} ${s.step}. ${s.label}`)];
     lines.push(p.unlockedSeas.includes(2) ? 'Sea 2 is unlocked. Check your private chat for its invitation.' : 'Sea 2 stays locked until all steps are done.');
@@ -940,6 +957,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         return [dm(p.id, r.lines.join('\n') + '\n\n' + huntFollowUp(p))];
       }
       case '!stats': return [dm(p.id, statsMenu(p))];
+      case '!respec': return [dm(p.id, respec(p, arg.trim().toLowerCase() === 'confirm'))];
       case '!spend': {
         const [stat, num] = rest;
         return [dm(p.id, spend(p, (stat ?? '').toLowerCase(), Number(num ?? 1)))];

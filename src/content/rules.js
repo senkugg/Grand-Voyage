@@ -31,6 +31,9 @@ export const RULES = {
   SWORD_MASTERY_CAP: 600,
   SWORD_MASTERY_PER_KILL: 1,
   SWORD_MASTERY_PER_BONUS_POINT: 50,
+  // Research: Phase 3 §6 — resets return allocated points to the pool. The research's costs (fragments, Robux, codes) do not exist here.
+  // PLACEHOLDER Beli price for !respec (owner to confirm).
+  RESPEC_PRICE_BELI: 500,
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.
