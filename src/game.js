@@ -492,12 +492,59 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
     }
   }
 
+  // ---------- owner-only data wipe ----------
+  // Fail closed: no OWNER_PHONE/OWNER_JID in env means NOBODY can wipe.
+  // Phone JIDs are matched by digits (ignoring Baileys' :device suffix); @lid JIDs are matched
+  // only by exact OWNER_JID because their numeric id is not a phone number.
+  const digitsOf = (s) => String(s || '').split(':')[0].split('@')[0].replace(/\D/g, '');
+  const ownerPhone = digitsOf(env.OWNER_PHONE || env.OWNER_JID);
+  const ownerLid = String(env.OWNER_JID || '').split(':')[0];
+  function isOwner(senderId) {
+    if (!ownerPhone && !ownerLid.includes('@lid')) return false;
+    if (String(senderId).endsWith('@lid')) return !!ownerLid && String(senderId).split(':')[0] === ownerLid;
+    return !!ownerPhone && digitsOf(senderId) === ownerPhone;
+  }
+
+  function ownerWipe(senderId, arg) {
+    const target = arg.trim().toLowerCase();
+    if (target === 'all') {
+      const count = Object.keys(state.players).length;
+      state.players = {};
+      state.pending = {};
+      state.names = {};
+      return [dm(senderId, `Owner wipe: deleted all ${count} captain(s) and pending registrations. Type !start in the General Group to register again.`)];
+    }
+    let id = senderId;
+    let label = null;
+    if (target) {
+      id = state.names[target] || null;
+      if (!id) return [dm(senderId, `No captain named "${arg.trim()}".`)];
+      label = state.players[id] ? state.players[id].name : target;
+    }
+    if (!state.players[id] && !state.pending[id]) {
+      return [dm(senderId, 'No captain data to delete for you. Type !start in the General Group to register.')];
+    }
+    if (!label) label = state.players[id] ? `captain ${state.players[id].name}` : 'your pending registration';
+    delete state.players[id];
+    delete state.pending[id];
+    for (const [name, owner] of Object.entries(state.names)) if (owner === id) delete state.names[name];
+    return [dm(senderId, `Deleted ${label}. You can now type !start in the General Group to register again.`)];
+  }
+
   // ---------- entry point ----------
   function handle({ channel, senderId, text, isGroup = false }) {
     const now = clock();
     const outs = travelNotices(now);
     const t = (text ?? '').trim();
     const p = playerOf(senderId);
+
+    // Owner-only admin command, private chat only, works even with no captain or pending signup.
+    // Non-owners are ignored silently so the command is not advertised.
+    if (channel === 'dm' && /^!wipe\b/i.test(t)) {
+      if (isOwner(senderId)) outs.push(...ownerWipe(senderId, t.replace(/^!wipe/i, '')));
+      save();
+      return outs;
+    }
 
     if (channel === 'general') {
       if (state.pending[senderId] && !t.startsWith('!')) {

@@ -61,6 +61,18 @@ Private chat (after registration):
   `!travel`, `!home`, `!sea`, `!tutorial`, `!profile`.
 - Registration steps (faction 1/2, then name) are answered in the General Group, by the same player.
 
+### Owner-only wipe (for re-testing registration)
+
+Set `OWNER_PHONE` in Environment (your WhatsApp number, digits only, with country code; `OWNER_JID`
+is also accepted). Until one of those is set, the command is **disabled for everyone**. Then, in **private
+chat with the bot**, only the owner can use:
+
+- `!wipe` — delete your own captain (and any pending signup) so `!start` works again.
+- `!wipe <captain name>` — delete that named captain and free up their name.
+- `!wipe all` — delete every captain, name and pending signup.
+
+Other players get no reply and no state change.
+
 ## 5. Live testing checklist (run with a test account and test group)
 
 Mark each item PASS/FAIL with date and tester. A FAIL means the feature is not done.
