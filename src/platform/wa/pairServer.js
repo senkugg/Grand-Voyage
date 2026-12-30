@@ -284,7 +284,7 @@ export function createPairServer(opts = {}) {
       broadcast();
     },
     listen(port, host = '0.0.0.0') {
-      const P = Number(port || process.env.PORT || 3000);
+      const P = Number(port || process.env.SERVER_PORT || process.env.PORT || 3000);
       return new Promise((resolve) => {
         server.listen(P, host, () => {
           log('[pair] listening on ' + host + ':' + P + (demo ? ' (DEMO MODE — placeholder QR)' : ''));

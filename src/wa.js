@@ -6,7 +6,7 @@
 //   PAIR_KEY            >= 16 chars. Protects the pairing page. Generate one:
 //                       node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
 // Optional env:
-//   PORT                Default 3000. The pairing page and /health are served here.
+//   SERVER_PORT / PORT  Port for the pairing page and /health. Bot-Hosting sets SERVER_PORT; default 3000.
 //   GENERAL_GROUP_JID   The General Group JID (ends in @g.us). Until this is set, the bot logs the JID
 //                       of the first group it sees so you can copy it; other groups are ignored.
 //   DATA_DIR            Default ./data. Holds state.json (game) and wa-session.sqlite (WhatsApp link).
@@ -30,7 +30,7 @@ import { createStore, createFileMirror, restoreIfMissing } from './platform/wa/s
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const log = (m) => console.log(new Date().toISOString() + ' ' + m);
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3000); // Bot-Hosting sets SERVER_PORT
 const PAIR_KEY = process.env.PAIR_KEY || '';
 const DATA_DIR = path.resolve(root, process.env.DATA_DIR || 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
