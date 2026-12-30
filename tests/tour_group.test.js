@@ -67,3 +67,36 @@ test('DM !tutorial for a captain who has not started a tour uses DM', () => {
   assert.ok(dmOuts.some((o) => o.channel === 'dm' && /Tour 1\//.test(o.text)));
   assert.equal(game.state.players[MARINE].tour.where, 'dm');
 });
+
+test('the last tour step opens the island in the group, with its artwork and buttons', () => {
+  const { game } = makeGame(env);
+  register(game, PIRATE, '1', 'Ada Ross');
+  join(game, PIRATE);
+  for (let i = 0; i < 8; i++) game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'tour:next', text: 'Next' } });
+  const outs = game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'tour:done', text: 'Open my island' } });
+  const island = outs.find((o) => o.channel === 'sea1' && /Rustwater Cove/.test(o.text));
+  assert.ok(island, 'island posted in the group');
+  assert.equal(island.to, SEA);
+  assert.equal(island.image, 'islands/pirate_start');
+  assert.ok(island.buttons.some((b) => b.id === 'menu:npc:quest'), 'Quest Giver button present');
+  assert.equal(outs.filter((o) => o.channel === 'dm' && o.to === PIRATE).length, 0, 'nothing for the captain in DM');
+});
+
+test('a menu button tapped in the group replies in the group, and !island works there', () => {
+  const { game } = makeGame(env);
+  register(game, PIRATE, '1', 'Ada Ross');
+  join(game, PIRATE);
+  for (let i = 0; i < 8; i++) game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'tour:next', text: 'Next' } });
+  game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'tour:done', text: 'Open my island' } });
+  const tap = game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'menu:npc:quest', text: 'Quest Giver' } });
+  const giver = tap.find((o) => o.channel === 'sea1' && /Pirate Quartermaster/.test(o.text));
+  assert.ok(giver, 'Quest Giver reply in the group');
+  assert.ok(giver.buttons.some((b) => b.id === 'menu:inspect:pirate_bandits'), 'contract buttons in the group');
+  const island = game.handle({ channel: 'sea1', senderId: PIRATE, text: '!island' });
+  assert.ok(island.some((o) => o.channel === 'sea1' && /Rustwater Cove/.test(o.text)));
+});
+
+test('group menu taps from a non-captain are ignored', () => {
+  const { game } = makeGame(env);
+  assert.deepEqual(game.handle({ channel: 'sea1', senderId: MARINE, text: '', button: { id: 'menu:npc:quest', text: 'Quest Giver' } }), []);
+});

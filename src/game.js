@@ -64,17 +64,24 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return header;
   }
 
-  function attachMenus(outs) {
+  function attachMenus(outs, groupMode = false) {
     for (const id of menuPlayers) {
       menuPlayers.delete(id);
       const p = state.players[id];
       if (!p || !p.menu || !p.menu.options.length) continue;
       const buttons = p.menu.options.slice(0, 10).map((o) => ({ id: `menu:${o.key}`, text: buttonTitle(o.label) }));
-      const target = [...outs].reverse().find((o) => o && o.channel === 'dm' && o.to === id);
+      const target = [...outs].reverse().find((o) => o && ((o.channel === 'dm' && o.to === id) || (o.channel === 'sea1' && o.mentions && o.mentions[0] === id)));
       if (target) target.buttons = buttons;
+      else if (groupMode && seaJid()) outs.push(toGroup({ ...dm(id, renderMenu(p.menu.header || '', p.menu.options)) }, p));
       else outs.push(dm(id, renderMenu(p.menu.header || '', p.menu.options)));
     }
     return outs;
+  }
+
+  // A captain's reply to a First Sea group action goes to the group, mentioning the captain.
+  function toGroup(out, p) {
+    if (!out || out.channel !== 'dm' || out.to !== p.id || !seaJid()) return out;
+    return { ...out, channel: 'sea1', to: seaJid(), mentions: [p.id] };
   }
 
   function questGiverOf(isl) {
@@ -897,7 +904,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
 
   // ---------- entry point ----------
   function handle(args) {
-    return attachMenus(handleInner(args));
+    return attachMenus(handleInner(args), args.channel === 'sea1');
   }
 
   function handleInner({ channel, senderId, text, button = null, isGroup = false }) {
@@ -908,10 +915,13 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
 
     // First Sea group: only the guided tour (its buttons and !tutorial) and only for captains. Everything else is ignored.
     if (channel === 'sea1') {
-      const tourTap = button && typeof button.id === 'string' && button.id.startsWith('tour:');
-      if (!p || !(tourTap || t.toLowerCase() === '!tutorial')) return outs;
-      if (tourTap) return [...outs, ...tourButton(p, button.id, now)];
-      return [...outs, ...handleRegistered(p, t, 'sea1', now, null)];
+      const btn = button && typeof button.id === 'string' ? button.id : '';
+      const groupTap = btn.startsWith('tour:') || btn.startsWith('menu:');
+      const groupText = ['!tutorial', '!island'].includes(t.toLowerCase());
+      if (!p || !(groupTap || groupText)) return outs;
+      // Everything the captain gets from the group is posted in the group.
+      const inner = btn.startsWith('tour:') ? tourButton(p, btn, now) : handleRegistered(p, t, 'sea1', now, button);
+      return [...outs, ...inner.map((o) => toGroup(o, p))];
     }
 
     // Owner-only settings, private chat only. Non-owners are ignored silently.
