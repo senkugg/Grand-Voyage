@@ -16,10 +16,12 @@ test('each faction has an artwork path that exists, marked as placeholder', () =
   }
 });
 
-test('registration shows both faction image areas with their selection labels', () => {
+test('registration uses the two configured artwork paths in ONE combined faction card', () => {
   const { game } = makeGame();
   const out = say(game, 'u1', '!start', 'general');
-  const imgs = out.filter((o) => o.image);
-  assert.deepEqual(imgs.map((o) => o.image), [FACTION_ARTWORK.pirate.path, FACTION_ARTWORK.marine.path]);
-  assert.deepEqual(imgs.map((o) => o.caption), ['1) Pirates', '2) Marines']);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].factionCard, true);
+  assert.equal(out[0].image, undefined, 'no separate image messages');
+  assert.equal(FACTION_ARTWORK.pirate.path, 'assets/faction-pirate.png');
+  assert.equal(FACTION_ARTWORK.marine.path, 'assets/faction-marine.png');
 });

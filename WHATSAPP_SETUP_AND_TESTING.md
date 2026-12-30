@@ -52,7 +52,7 @@ Automated tests: `npm test`.
 ## 4. Commands that the adapter routes
 
 General Group (only these work there):
-- `!start` — begin registration (replies with the two faction images and the menu).
+- `!start` — begin registration (ONE combined faction card with welcome, choice text and two tappable buttons; text replies 1/2 also work).
 - `!help`
 - `!profile <name>` — public profile of another captain.
 
@@ -69,9 +69,9 @@ Mark each item PASS/FAIL with date and tester. A FAIL means the feature is not d
 |---|---|---|
 | L1 | Pair via `/pair` page | Page shows QR, then "linked"; log shows `LINKED`. |
 | L2 | Restart the process | Reconnects without re-pairing (session kept). |
-| L3 | `!start` in General Group | Two images (Pirates, Marines) with captions, then the menu. |
+| L3 | `!start` in General Group | ONE message: side-by-side Pirates/Marines card with divider and labels, WELCOME TO GRAND SEAS!, CHOOSE YOUR SIDE, and two tappable buttons (Choose Pirates / Choose Marines). |
 | L4 | `!start` in a DIFFERENT group | No reply. |
-| L5 | Reply `1` (or `2`) and a name in the General Group | Registration finishes; welcome and Sea 1 invite arrive privately, not in the group. |
+| L5 | Tap a faction button (or reply `1`/`2`), then send a captain name in the General Group | Registration finishes; welcome and Sea 1 invite arrive privately, not in the group. |
 | L6 | Invalid faction (`5`), invalid name (`x`, duplicate name) | Clear refusal; registration continues. |
 | L7 | `!profile` in private chat | Own profile with Beli, level, EXP, stats. |
 | L8 | `!profile <name>` in General Group | Public profile; no private fields. |

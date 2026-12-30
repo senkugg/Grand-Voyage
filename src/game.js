@@ -8,12 +8,19 @@ import { createPlayer, ownProfileLines, publicProfileLines, statRows, maxEnergy,
 import { canTravel, startTravel, resolveTravel, mapLines, homeAvailable, seaGateStatus, islandName } from './engine/world.js';
 import { inviteFor, AccessError } from './platform/invites.js';
 import { dm, general, renderMenu } from './platform/messages.js';
-import { FACTION_ARTWORK } from './content/assets.js';
 
 const MIN = 60 * 1000;
 const STARTER_QUEST = { pirate: 'pirate_bandits', marine: 'marine_trainees' };
 const FACTION_LABEL = { pirate: 'Pirates', marine: 'Marines' };
-const FACTION_IMAGE = { pirate: FACTION_ARTWORK.pirate.path, marine: FACTION_ARTWORK.marine.path };
+const FACTION_WELCOME = [
+  'WELCOME TO GRAND SEAS!',
+  '',
+  'Chart your own course across uncharted waters, gather a crew, and make a name that echoes through every sea.',
+  '',
+  'CHOOSE YOUR SIDE',
+  'PIRATES — Defy the Marines.',
+  'MARINES — Defend the seas.',
+].join('\n');
 const NAME_RE = /^[A-Za-z0-9 ]+$/;
 
 export function createGame({ store, clock = () => Date.now(), env = {} }) {
@@ -222,24 +229,25 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
   }
 
   // ---------- registration ----------
+  // One cohesive onboarding message: combined side-by-side faction card above, welcome and choice
+  // below, with two real tappable buttons in the WhatsApp adapter. Text replies still work.
   function startRegistration(senderId) {
     state.pending[senderId] = { step: 'faction' };
-    return [
-      reply(`Welcome, captain. Pick your side.`, { image: FACTION_IMAGE.pirate, caption: '1) Pirates' }),
-      reply('', { image: FACTION_IMAGE.marine, caption: '2) Marines' }),
-      reply(renderMenu('Choose your faction', [
-        { key: 'faction:pirate', label: 'Pirates — defy the Marines' },
-        { key: 'faction:marine', label: 'Marines — defend the seas' },
-      ]), { options: [{ key: 'faction:pirate', label: 'Pirates' }, { key: 'faction:marine', label: 'Marines' }] }),
-    ];
+    return [reply(FACTION_WELCOME, {
+      factionCard: true,
+      buttons: [
+        { id: 'faction:pirate', text: 'Choose Pirates' },
+        { id: 'faction:marine', text: 'Choose Marines' },
+      ],
+    })];
   }
 
   function registrationReply(senderId, text) {
     const pend = state.pending[senderId];
     if (pend.step === 'faction') {
       const t = text.trim().toLowerCase();
-      const faction = t === '1' || t === 'pirate' || t === 'pirates' ? 'pirate'
-        : t === '2' || t === 'marine' || t === 'marines' ? 'marine' : null;
+      const faction = ['1', 'pirate', 'pirates', 'choose pirates', 'faction:pirate'].includes(t) ? 'pirate'
+        : ['2', 'marine', 'marines', 'choose marines', 'faction:marine'].includes(t) ? 'marine' : null;
       if (!faction) return [reply('Reply 1 for Pirates or 2 for Marines.')];
       pend.step = 'name';
       pend.faction = faction;

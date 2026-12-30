@@ -20,7 +20,7 @@ function fakeSock({ failOn = null, hang = false } = {}) {
     sent,
     async sendMessage(jid, content) {
       if (hang) return new Promise(() => {});
-      if (failOn && content.text && content.text.includes(failOn)) throw new Error('boom');
+      if (failOn && (content.text || (content.replyButtons && content.replyButtons.body) || '').includes(failOn)) throw new Error('boom');
       sent.push({ jid, content });
       return { key: { id: 'x' + sent.length } };
     },
@@ -39,7 +39,11 @@ function rig({ sock = fakeSock(), sendTimeoutMs, game } = {}) {
     sendTimeoutMs: sendTimeoutMs ?? 1000,
     log: (m) => logs.push(m),
   });
-  const flush = () => new Promise((r) => setTimeout(r, 30));
+  // Composing the combined faction card is async; wait for the per-chat send queues to drain.
+  const flush = async () => {
+    for (let i = 0; i < 200 && adapter._queues.size; i++) await new Promise((r) => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 10));
+  };
   return { adapter, sock, g, logs, flush };
 }
 
@@ -68,17 +72,17 @@ test('destinationOf routes general outputs to the group and others to the player
   assert.equal(destinationOf({ channel: 'dm', to: 'u1@s.whatsapp.net' }, GROUP), 'u1@s.whatsapp.net');
 });
 
-test('registration in the General Group sends faction images and menu to the group', async () => {
+test('registration in the General Group sends ONE combined faction card with buttons', async () => {
   const { adapter, sock, flush } = rig();
   const P = 'u1@s.whatsapp.net';
   await adapter.onUpsert(msg({ participant: P, text: '!start' }), 'notify');
   await flush();
-  const images = sock.sent.filter((s) => s.content.image);
-  assert.equal(images.length, 2, 'two faction images');
-  assert.ok(images.every((s) => s.jid === GROUP));
-  assert.ok(images[0].content.image.length > 1000, 'image bytes read from assets');
-  assert.match(images[0].content.caption, /Pirates/);
-  assert.ok(sock.sent.some((s) => s.jid === GROUP && s.content.text && /Pirate|Marine/i.test(s.content.text)));
+  assert.equal(sock.sent.length, 1, 'one cohesive onboarding message');
+  const s = sock.sent[0];
+  assert.equal(s.jid, GROUP);
+  assert.ok(s.content.replyButtons, 'interactive buttons');
+  assert.ok(s.content.replyButtons.header.image.length > 1000, 'combined card bytes');
+  assert.match(s.content.replyButtons.body, /Pirate|Marine/i);
 });
 
 test('a full registration through the group ends with a private-chat profile reply', async () => {
@@ -114,7 +118,7 @@ test('redelivered message id is processed once', async () => {
   await adapter.onUpsert(m, 'notify');
   await adapter.onUpsert(m, 'notify');
   await flush();
-  assert.equal(sock.sent.filter((s) => s.content.image).length, 2, 'only one set of images');
+  assert.equal(sock.sent.filter((s) => s.content.replyButtons).length, 1, 'only one onboarding card');
 });
 
 test('history/append upserts are not treated as commands', async () => {

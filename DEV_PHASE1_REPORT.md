@@ -13,7 +13,7 @@
 | Piece | Status |
 |---|---|
 | Inbound routing (General Group, other groups ignored, private chat) | Built; unit-tested with simulated Baileys messages. Not observed on a live account. |
-| Outbound sends (text, faction images, arrival notices), per-chat queue, 450 ms spacing, 25 s timeout | Built; unit-tested with a fake socket. |
+| Outbound sends (text, combined faction card + interactive buttons, arrival notices), per-chat queue, 450 ms spacing, 25 s timeout | Built; unit-tested with a fake socket and Baileys' interactive message builder. |
 | Duplicate-message protection (same message id processed once) | Built; tested. |
 | Session link, QR pairing page, reconnects, creds persistence | Reused pattern (see §2); not yet run against WhatsApp in this build. |
 | `/health` counters (no secrets) and `/pair` key protection | Built; `/health` 200, `/pair` 404 without key or with wrong key, page loads with key — tested locally. |
@@ -42,7 +42,7 @@
 
 ## 3. Commands that work in WhatsApp (code-verified; live checks pending)
 
-- **General Group:** `!start` (faction images + menu), `!help`, `!profile <name>`. Other `!` commands get a redirect to private chat.
+- **General Group:** `!start` (ONE combined faction card + welcome + two tappable buttons; 1/2 text replies still work), `!help`, `!profile <name>`. Other `!` commands get a redirect to private chat.
 - **Private chat:** numbered menus, `!help`, `!island`, `!map`, `!quest`, `!hunt <1–10>`, `!stats`, `!travel`, `!home`, `!sea`, `!tutorial`, `!profile`. Arrival notices are pushed by a 10-second timer.
 - **Registration:** faction (1 or 2), then captain name, both sent in the General Group by the same player.
 
@@ -96,7 +96,7 @@ were added); I did not re-derive the root cause in this session.
 
 1. **Connection route:** Baileys (unofficial, ban risk) versus the official API (not suitable as described). Approve Baileys on a dedicated account, or choose another route.
 2. **Reuse of soul-gacha modules:** `session.js`, `pairServer.js` and `store.js` were copied and renamed as patterns. Approve keeping copies, or ask for a rewrite.
-3. **Faction selection:** text replies (1/2) with images; interactive buttons not built. Approve as-is, or request buttons.
+3. **Faction selection:** RESOLVED — real Baileys native-flow quick-reply buttons (Choose Pirates / Choose Marines) on a single combined side-by-side card with welcome text; numbered replies kept as a text fallback.
 4. **Placeholder names:** replace all island, giver, enemy and boss names with owner-approved original names.
 5. **Home Point at Lv.30:** the research does not confirm First Sea behaviour; confirm.
 6. **XP and HP/Energy:** adopt the research formula (note the 1.48 B vs 3.32 B conflict and the HP/Energy contradiction in PHASE3), or set original values.
