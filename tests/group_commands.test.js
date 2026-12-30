@@ -3,16 +3,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGame, say, text, register } from './helpers.js';
 
-test('a typed command in the First Sea group gets a reply, not silence', () => {
-  const { game } = makeGame({});
+test('typed commands work in the First Sea group and reply there', () => {
+  const { game } = makeGame({ SEA1_GROUP_JID: '120363000000000001@g.us', SEA1_INVITE_LINK: 'https://chat.whatsapp.com/TESTLINK12345' });
   register(game, 'u1', '1', 'Test');
-  const out = say(game, 'u1', '!map', 'sea1');
-  assert.ok(out.length > 0, 'expected a reply');
-  assert.match(text(out), /private chat/);
+  for (const cmd of ['!map', '!stats', '!compass', '!help', '!profile']) {
+    const out = say(game, 'u1', cmd, 'sea1');
+    assert.ok(out.length > 0, `${cmd} gets a reply`);
+    assert.ok(out.every((o) => o.channel === 'sea1'), `${cmd} replies in the group`);
+    assert.doesNotMatch(text(out), /private chat/);
+  }
 });
 
 test('!island and !tutorial still work in the First Sea group', () => {
-  const { game } = makeGame({});
+  const { game } = makeGame({ SEA1_GROUP_JID: '120363000000000001@g.us', SEA1_INVITE_LINK: 'https://chat.whatsapp.com/TESTLINK12345' });
   register(game, 'u1', '1', 'Test');
   assert.match(text(say(game, 'u1', '!island', 'sea1')), /Rustwater Cove|Bastion Quay/);
   assert.ok(text(say(game, 'u1', '!tutorial', 'sea1')).length > 0);
