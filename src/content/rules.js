@@ -34,6 +34,14 @@ export const RULES = {
   // Research: Phase 3 §6 — resets return allocated points to the pool. The research's costs (fragments, Robux, codes) do not exist here.
   // PLACEHOLDER Beli price for !respec (owner to confirm).
   RESPEC_PRICE_BELI: 500,
+  // Research: Phase 3 — EXP boost is always ×2 and stacks in duration only. Sold by the Sword Dealer; price rises with time.
+  // Times and prices are PLACEHOLDERS (owner to confirm).
+  EXP_BOOST_MULTIPLIER: 2,
+  EXP_BOOST_OPTIONS: [
+    { minutes: 30, price: 300 },
+    { minutes: 60, price: 550 },
+    { minutes: 120, price: 1000 },
+  ],
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.

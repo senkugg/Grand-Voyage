@@ -18,6 +18,7 @@ export function createPlayer({ id, name, faction, now }) {
     stats: { melee: 1, defense: 1, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
     owned: { cutlass: false, dinghy: false, sloop: false },
     mastery: { sword: 0 },
+    expBoostUntil: 0,         // ms timestamp; EXP is doubled while now < this
     location: start,
     visited: [start],
     discovered: [start],      // only the starting island is charted at first; see world.revealAround

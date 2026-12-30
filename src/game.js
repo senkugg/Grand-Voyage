@@ -237,12 +237,21 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (kind === 'sword') {
       if (!isl.services.includes('sword')) return 'There is no Sword Dealer here.';
       const head = '🗡️ *Sword Dealer*\n_"A good blade opens new paths, captain."_';
+      const opts = [];
+      let body;
       if (p.owned.cutlass) {
-        return withMenu(p, 'npc', `${head}\n\nYou already carry a Cutlass. Train your Sword stat to wield it well.`, [{ key: 'back', label: 'Back to island' }]);
+        body = '\n\nYou already carry a Cutlass. Train your Sword stat to wield it well.';
+      } else {
+        const short = Math.max(0, RULES.CUTLASS_PRICE - p.beli);
+        body = `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.\n\nYou have $${p.beli}` + (short ? ` · need $${short} more.` : ' · you can afford it.');
+        if (!short) opts.push({ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` });
       }
-      const short = Math.max(0, RULES.CUTLASS_PRICE - p.beli);
-      const body = `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.\n\nYou have $${p.beli}` + (short ? ` · need $${short} more.` : ' · you can afford it.');
-      const opts = short ? [] : [{ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` }];
+      // EXP boost: sold by time. Buying while one is active adds the minutes.
+      const left = boostLeft(p, clock());
+      body += `\n\n*EXP Boost* — ×${RULES.EXP_BOOST_MULTIPLIER} EXP for the time you buy.` + (left ? `\n⚡ Active: ${Math.ceil(left / MIN)} min left.` : '');
+      for (const o of RULES.EXP_BOOST_OPTIONS) {
+        if (p.beli >= o.price) opts.push({ key: `shop:boost:${o.minutes}`, label: `${o.minutes} min · $${o.price}` });
+      }
       opts.push({ key: 'back', label: 'Back to island' });
       return withMenu(p, 'npc', head + body, opts);
     }
@@ -326,11 +335,15 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   // Returns the list of level-up lines for a reward and applies the reward.
+  // EXP boost: time left in ms, and the EXP a gain actually produces.
+  function boostLeft(p, now) { return Math.max(0, (p.expBoostUntil || 0) - now); }
+  function boostedXp(p, xp) { return boostLeft(p, clock()) > 0 ? xp * RULES.EXP_BOOST_MULTIPLIER : xp; }
+
   function grant(p, { xp = 0, beli = 0 }) {
     const lines = [];
     if (beli) p.beli += beli;
     if (xp) {
-      const r = addExp(p, xp);
+      const r = addExp(p, boostedXp(p, xp));
       if (r.levelsGained) lines.push(`⬆️ LEVEL UP! Lv ${r.from} → Lv ${r.to} (+${r.levelsGained * RULES.STAT_POINTS_PER_LEVEL} stat points)`);
       if (r.capped && r.levelsGained) lines.push(`🏁 First Sea cap reached (Lv ${RULES.FIRST_SEA_LEVEL_CAP}). Check !sea.`);
     }
@@ -354,7 +367,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const lines = [];
     p.tutorial.kills += 1;
     lines.push(...grant(p, { xp: RULES.KILL_XP, beli: RULES.KILL_BELI }));
-    lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${RULES.KILL_XP} EXP, +$${RULES.KILL_BELI}`);
+    lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${boostedXp(p, RULES.KILL_XP)} EXP${boostLeft(p, clock()) ? ' (boosted)' : ''}, +$${RULES.KILL_BELI}`);
     lines.push(...swordMastery(p));
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && !q.isBoss && q.enemyId === enemy.id && q.island === p.location) {
@@ -773,6 +786,19 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           else if (p.owned.cutlass) out.push('You already own a Cutlass.');
           else if (p.beli < RULES.CUTLASS_PRICE) out.push(`A Cutlass costs $${RULES.CUTLASS_PRICE}. You have $${p.beli}.`);
           else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`✅ You bought a Cutlass for $${RULES.CUTLASS_PRICE}. Your Sword stat is open.`); out.push(npcMenu(p, 'sword')); }
+        } else if (arg === 'boost') {
+          const minutes = Number(extra);
+          const opt = RULES.EXP_BOOST_OPTIONS.find((o) => o.minutes === minutes);
+          if (!isl.services.includes('sword')) out.push('No Sword Dealer here.');
+          else if (!opt) out.push('That boost is not sold here.');
+          else if (p.beli < opt.price) out.push(`A ${minutes}-minute EXP boost costs $${opt.price}. You have $${p.beli}.`);
+          else {
+            p.beli -= opt.price;
+            p.expBoostUntil = Math.max(now, p.expBoostUntil || 0) + minutes * MIN;
+            const total = Math.ceil(boostLeft(p, now) / MIN);
+            out.push(`✅ EXP boost bought: ×${RULES.EXP_BOOST_MULTIPLIER} EXP, ${minutes} min for $${opt.price}. ${total} min left in total.`);
+            out.push(npcMenu(p, 'sword'));
+          }
         } else if (arg === 'sloop') {
           const price = RULES.SLOOP_PRICE[p.faction];
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
