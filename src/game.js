@@ -1137,6 +1137,10 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       const btn = button && typeof button.id === 'string' ? button.id : '';
       const groupTap = btn.startsWith('tour:') || btn.startsWith('menu:');
       const groupText = ['!tutorial', '!island'].includes(t.toLowerCase());
+      // Other typed commands get a short pointer instead of silence, like the General Group.
+      if (p && t.startsWith('!') && !groupTap && !groupText) {
+        return [...outs, ...[dm(p.id, 'Send that in your private chat with the bot. (Only !island and !tutorial work in this group.)')].map((o) => toGroup(o, p))];
+      }
       if (!p || !(groupTap || groupText)) return outs;
       // Everything the captain gets from the group is posted in the group.
       const inner = btn.startsWith('tour:') ? tourButton(p, btn, now) : handleRegistered(p, t, 'sea1', now, button);
