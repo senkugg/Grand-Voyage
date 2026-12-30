@@ -158,7 +158,7 @@ export function createWaAdapter(opts) {
     // Captain's own chart: rendered per captain, sent as the image for this message.
     let mapFile = null;
     if (out.mapView) {
-      try { mapFile = await renderMapPng(out.mapView, mapDir); }
+      try { mapFile = await renderMapPng(out.mapView, mapDir, { islandFile: (id) => resolveImage(imageRoots(), 'islands/' + id) }); }
       catch (e) { log('[wa] map could not be drawn: ' + ((e && e.message) || e)); }
     }
     if (out.buttons && out.buttons.length) {
