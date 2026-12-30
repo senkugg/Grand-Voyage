@@ -290,7 +290,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
       p.tutorial.stage = 'hunt';
       p.tutorial.acceptedFirst = true;
     }
-    return `${q.giver}: "Then get to it."\n\nContract accepted: ${q.name}${replaced}.\nObjective: ${q.isBoss ? `Defeat ${q.enemyName}` : `Defeat ${q.count}× ${q.enemyName}`} on ${islandName(q.island)}.\nReward: ${q.xp} EXP · $${q.beli} — speak to ${q.giver} again when it is done.`;
+    return `${q.giver}: "Then get to it."\n\nContract accepted: ${q.name}${replaced}.\nObjective: ${q.isBoss ? `Defeat ${q.enemyName}` : `Defeat ${q.count}× ${q.enemyName}`} on ${islandName(q.island)}.\nReward: ${q.xp} EXP · $${q.beli}. It completes automatically on the final kill.`;
   }
 
   function challengeBoss(p, bossId, now, { gate = false } = {}) {
@@ -437,7 +437,7 @@ export function createGame({ store, clock = () => Date.now(), env = {} }) {
         } else objective = `Speak with ${giver || 'the Quest Giver'} for a contract.`;
         break;
       case 'return':
-        objective = 'Return to the Quest Giver to report your finished contract and take another.';
+        objective = 'Your contract completed automatically. Visit the Quest Giver for your next one.';
         break;
       default:
         objective = t.travelled

@@ -24,7 +24,7 @@ test('tutorial advances: arrive → inspect → hunt → return, each with a cle
   pick(game, 'u1', 'accept:pirate_bandits');
   assert.match(text(say(game, 'u1', '!tutorial')), /Hunt 5 more Rustwater Raider/);
   for (let i = 0; i < 5 && game.state.players.u1.quest; i++) huntOnce(game, 'u1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Return to the Quest Giver/);
+  assert.match(text(say(game, 'u1', '!tutorial')), /completed automatically. Visit the Quest Giver/);
   assert.equal(game.state.players.u1.tutorial.questsCompleted, 1);
 });
 
@@ -89,4 +89,23 @@ test('profile is consistent with the player: faction, level, location, and activ
   assert.match(p, /Ada Ross \(Pirate\)/);
   assert.match(p, /Location: Rustwater Cove/);
   assert.match(p, /Active quest: Rustwater Raider hunt/);
+});
+
+test('quest completion is automatic on the final kill: no turn-in step (research §B.3)', () => {
+  const { game } = makeGame();
+  register(game, 'u1', '1');
+  acceptFromGiver(game, 'u1', 'pirate_bandits');
+  assert.match(text(say(game, 'u1', '!island')), /Hunt Rustwater Raider/);
+  let last = '';
+  for (let i = 0; i < 5 && game.state.players.u1.quest; i++) last = huntOnce(game, 'u1');
+  assert.match(last, /Contract complete/);
+  assert.equal(game.state.players.u1.quest, null);
+});
+
+test('The Saw is a Middle Town boss challenge at Lv 100 (research §D.1); too strong at Lv 5 is refused', () => {
+  const { game } = makeGame();
+  register(game, 'u1', '1');
+  setup(game, 'u1', { location: 'middle_town', level: 5, dinghy: true });
+  say(game, 'u1', '!island');
+  assert.match(text([pick(game, 'u1', 'boss:saw')]), /Defeated by The Saw \(Lv 100\)/);
 });

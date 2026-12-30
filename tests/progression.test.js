@@ -132,5 +132,5 @@ test('tutorial objective moves from the Quest Giver to the hunt, then back to th
   acceptFromGiver(game, 'u1', 'pirate_bandits');
   assert.match(text(say(game, 'u1', '!tutorial')), /Hunt 5 more Rustwater Raider/);
   for (let i = 0; i < 5 && game.state.players.u1.quest; i++) huntOnce(game, 'u1');
-  assert.match(text(say(game, 'u1', '!tutorial')), /Return to the Quest Giver/);
+  assert.match(text(say(game, 'u1', '!tutorial')), /completed automatically. Visit the Quest Giver/);
 });
