@@ -257,6 +257,16 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         body = '\n\n*Free Dinghy*\nYour first boat, at no cost.\nIt charts Crossroads Hub so you can sail there.';
         opts.push({ key: 'shop:dinghy', label: 'Claim free Dinghy' });
       }
+      // Sloop: Marines pay half price (Blox Fruits: $300 Pirates, $150 Marines).
+      const sloopPrice = RULES.SLOOP_PRICE[p.faction];
+      if (p.owned.sloop) {
+        body += '\n\n*Sloop* — you own it.';
+      } else {
+        const short = Math.max(0, sloopPrice - p.beli);
+        body += `\n\n*Sloop* — $${sloopPrice}\nA faster hull for your voyages.` + (short ? ` · need $${short} more.` : ' · you can afford it.');
+        if (!short) opts.push({ key: 'shop:sloop', label: `Buy Sloop $${sloopPrice}` });
+      }
+      body += '\n\n_Brigade and Grand Brigade are not for sale yet._';
       opts.push({ key: 'travel', label: 'Sailing chart' });
       opts.push({ key: 'back', label: 'Back to island' });
       return withMenu(p, 'npc', head + body, opts);
@@ -746,6 +756,12 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           else if (p.owned.cutlass) out.push('You already own a Cutlass.');
           else if (p.beli < RULES.CUTLASS_PRICE) out.push(`A Cutlass costs $${RULES.CUTLASS_PRICE}. You have $${p.beli}.`);
           else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`✅ You bought a Cutlass for $${RULES.CUTLASS_PRICE}. Your Sword stat is open.`); out.push(npcMenu(p, 'sword')); }
+        } else if (arg === 'sloop') {
+          const price = RULES.SLOOP_PRICE[p.faction];
+          if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
+          else if (p.owned.sloop) out.push('You already own a Sloop.');
+          else if (p.beli < price) out.push(`A Sloop costs $${price}. You have $${p.beli}.`);
+          else { p.beli -= price; p.owned.sloop = true; p.tutorial.shopped = true; out.push(`✅ You bought a Sloop for $${price}.`); out.push(npcMenu(p, 'boat')); }
         } else if (arg === 'dinghy') {
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
           else if (p.owned.dinghy) out.push('You already have a Dinghy.');

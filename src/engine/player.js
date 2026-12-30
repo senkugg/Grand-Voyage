@@ -16,7 +16,7 @@ export function createPlayer({ id, name, faction, now }) {
     beli: RULES.START_BELI,
     statPoints: 0,
     stats: { melee: 0, defense: 0, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
-    owned: { cutlass: false, dinghy: false },
+    owned: { cutlass: false, dinghy: false, sloop: false },
     location: start,
     visited: [start],
     discovered: [start],      // only the starting island is charted at first; see world.revealAround

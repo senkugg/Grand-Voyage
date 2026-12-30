@@ -19,7 +19,7 @@ export function canTravel(p, to) {
   if (dest.requiresVisited && !p.visited.includes(dest.requiresVisited)) {
     return { ok: false, reason: `Route blocked. Visit ${islandName(dest.requiresVisited)} first.` };
   }
-  if (!p.owned.dinghy) return { ok: false, reason: 'You need a boat. Claim the free Dinghy at a Boat Dealer.' };
+  if (!p.owned.dinghy && !p.owned.sloop) return { ok: false, reason: 'You need a boat. Claim the free Dinghy at a Boat Dealer.' };
   return { ok: true };
 }
 
