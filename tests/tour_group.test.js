@@ -100,3 +100,17 @@ test('group menu taps from a non-captain are ignored', () => {
   const { game } = makeGame(env);
   assert.deepEqual(game.handle({ channel: 'sea1', senderId: MARINE, text: '', button: { id: 'menu:npc:quest', text: 'Quest Giver' } }), []);
 });
+
+test('after a profile screen, older island buttons in the group still work; Back always returns to the island', () => {
+  const { game } = makeGame(env);
+  register(game, PIRATE, '1', 'Ada Ross');
+  join(game, PIRATE);
+  for (let i = 0; i < 8; i++) game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'tour:next', text: 'Next' } });
+  game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'tour:done', text: 'Open my island' } });
+  game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'menu:profile', text: 'My profile' } });
+  const stale = game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'menu:npc:sword', text: 'Sword Dealer' } });
+  assert.doesNotMatch(text(stale), /menu has changed/);
+  assert.match(text(stale), /Sword Dealer/);
+  const back = game.handle({ channel: 'sea1', senderId: PIRATE, text: '', button: { id: 'menu:back', text: 'Back to island' } });
+  assert.match(text(back), /Rustwater Cove/);
+});
