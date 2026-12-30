@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { composeFactionCard } from './factionCard.js';
+import { renderMapPng } from './mapImage.js';
 
 export const SEND_GAP_MS = 450;
 export const SEND_TIMEOUT_MS = 25000;
@@ -125,6 +126,7 @@ export function createWaAdapter(opts) {
   const sea1Of = () => (typeof opts.getSea1Jid === 'function' ? opts.getSea1Jid() : null) || null;
   const assetRoot = opts.assetRoot || process.cwd();
   const artDir = opts.artDir || null;
+  const mapDir = opts.mapDir || path.join(assetRoot, 'data', 'maps');
   const imageRoots = () => [artDir, assetRoot, path.join(assetRoot, 'assets')];
   const seen = new Map();   // msgId -> expiry
   const queues = new Map(); // chatJid -> promise chain
@@ -153,6 +155,12 @@ export function createWaAdapter(opts) {
     const jid = destinationOf(out, generalOf(), sea1Of());
     if (!jid) throw new Error('no destination for output');
     const timeout = opts.sendTimeoutMs || SEND_TIMEOUT_MS;
+    // Captain's own chart: rendered per captain, sent as the image for this message.
+    let mapFile = null;
+    if (out.mapView) {
+      try { mapFile = await renderMapPng(out.mapView, mapDir); }
+      catch (e) { log('[wa] map could not be drawn: ' + ((e && e.message) || e)); }
+    }
     if (out.buttons && out.buttons.length) {
       // Real interactive quick-reply buttons (Baileys 7 native flow interactiveMessage).
       // The combined faction visual rides in the message header so welcome, artwork and buttons
@@ -161,6 +169,8 @@ export function createWaAdapter(opts) {
       if (out.factionCard) {
         try { headerImage = await composeFactionCard({ assetRoot, artDir }); }
         catch (e) { log('[wa] faction card could not be composed: ' + ((e && e.message) || e)); }
+      } else if (mapFile) {
+        headerImage = fs.readFileSync(mapFile);
       } else if (out.image) {
         const file = resolveImage(imageRoots(), out.image);
         if (file) headerImage = fs.readFileSync(file);
@@ -194,7 +204,9 @@ export function createWaAdapter(opts) {
       }
     }
     let content;
-    if (out.image) {
+    if (mapFile) {
+      content = { image: fs.readFileSync(mapFile), caption: out.text || out.caption || undefined };
+    } else if (out.image) {
       const file = resolveImage(imageRoots(), out.image);
       if (file) {
         content = { image: fs.readFileSync(file), caption: out.text || out.caption || undefined };

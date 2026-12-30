@@ -95,6 +95,7 @@ const adapter = createWaAdapter({
   getSea1Jid: () => (config.get('sea1_group') || {}).value || null,
   artDir: ART_DIR,
   assetRoot: root,
+  mapDir: path.join(DATA_DIR, 'maps'),
   log,
 });
 

@@ -97,3 +97,24 @@ export const MAP_ORDER = [
 ];
 
 export const STARTER_BY_FACTION = { pirate: 'pirate_start', marine: 'marine_start' };
+
+// Chart positions for the First Sea map, on a 1000 x 700 design grid (x right, y down).
+// Original layout for this game: these are picture coordinates only. They imply no travel time or distance.
+export const CHART_POS = {
+  pirate_start: [180, 600],
+  marine_start: [820, 600],
+  middle_town: [500, 430],
+  jungle: [300, 500],
+  pirate_village: [120, 400],
+  desert: [360, 330],
+  frozen_village: [650, 330],
+  marine_fortress: [860, 430],
+  skylands: [230, 220],
+  prison: [470, 230],
+  colosseum: [700, 200],
+  magma_village: [920, 260],
+  underwater_city: [560, 60],
+  upper_skylands: [300, 90],
+  fountain_city: [820, 80],
+  hidden_cave: [640, 520],
+};
