@@ -26,6 +26,11 @@ export const RULES = {
   // Boat prices (Blox Fruits values, used as a reference). Sloop: no PvP gate, so it is buyable now.
   // Brigade (PvP gate) and Grand Brigade (secret quest) come later.
   SLOOP_PRICE: { pirate: 300, marine: 150 },
+  // Research: Phase 3 §5–6 — Sword mastery: per-weapon counter, cap 600, pays automatic bonus Sword points.
+  // The per-kill gain and the points-per-bonus rate are PLACEHOLDERS chosen for this build (owner to confirm).
+  SWORD_MASTERY_CAP: 600,
+  SWORD_MASTERY_PER_KILL: 1,
+  SWORD_MASTERY_PER_BONUS_POINT: 50,
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.

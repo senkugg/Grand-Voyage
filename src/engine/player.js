@@ -17,6 +17,7 @@ export function createPlayer({ id, name, faction, now }) {
     statPoints: 0,
     stats: { melee: 1, defense: 1, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
     owned: { cutlass: false, dinghy: false, sloop: false },
+    mastery: { sword: 0 },
     location: start,
     visited: [start],
     discovered: [start],      // only the starting island is charted at first; see world.revealAround
@@ -60,6 +61,7 @@ export function ownProfileLines(p) {
     `💰 Beli: $${p.beli} · Stat points: ${p.statPoints}`,
     `❤️ HP ${maxHp(p)} · ⚡ Energy ${maxEnergy(p)}`,
     `📊 Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword 🔒'),
+    ...(p.owned.cutlass ? [`🗡️ Sword mastery ${p.mastery?.sword ?? 0}/${RULES.SWORD_MASTERY_CAP}`] : []),
     `⛵ ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
     `📍 Location: ${ISLANDS[p.location]?.name ?? p.location}`,
     p.quest ? `🎯 Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : '🎯 No active contract — speak to the Quest Giver here',

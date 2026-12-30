@@ -355,6 +355,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     p.tutorial.kills += 1;
     lines.push(...grant(p, { xp: RULES.KILL_XP, beli: RULES.KILL_BELI }));
     lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${RULES.KILL_XP} EXP, +$${RULES.KILL_BELI}`);
+    lines.push(...swordMastery(p));
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && !q.isBoss && q.enemyId === enemy.id && q.island === p.location) {
       p.quest.progress += 1;
@@ -362,6 +363,21 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       else lines.push(`Quest progress: ${p.quest.progress}/${q.count} ${q.enemyName}  ${'▰'.repeat(p.quest.progress)}${'▱'.repeat(q.count - p.quest.progress)}`);
     }
     return lines;
+  }
+
+  // Sword mastery: each kill with a Cutlass adds mastery (capped). Every 50 points pays +1 Sword automatically.
+  function swordMastery(p) {
+    if (!p.owned.cutlass) return [];
+    p.mastery = p.mastery || { sword: 0 };
+    const cur = p.mastery.sword;
+    if (cur >= RULES.SWORD_MASTERY_CAP) return [];
+    const next = Math.min(RULES.SWORD_MASTERY_CAP, cur + RULES.SWORD_MASTERY_PER_KILL);
+    p.mastery.sword = next;
+    const per = RULES.SWORD_MASTERY_PER_BONUS_POINT;
+    const bonus = Math.floor(next / per) - Math.floor(cur / per);
+    if (bonus <= 0) return [];
+    p.stats.sword += bonus;
+    return [`🗡️ Sword mastery ${next}/${RULES.SWORD_MASTERY_CAP}: +${bonus} Sword, added automatically.`];
   }
 
   // Hunting is tied to the active contract on this island (NPC-driven flow). One fight per call.
@@ -424,6 +440,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     } else {
       p.bossRespawn[bossId] = now + RULES.BOSS_RESPAWN_MINUTES * MIN;
     }
+    out.push(...swordMastery(p));
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && q.isBoss && q.enemyId === bossId && q.island === p.location) {
       out.push(...completeQuest(p, q));

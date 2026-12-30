@@ -66,6 +66,7 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 16. **Health and energy base (resolved):** the owner chose to match the reference. Health = 5 × (Defense + 19), Energy = 5 × (Melee + 19). New captains start at Melee 1 and Defense 1, so both read 100. Existing captains keep their stored stats, so their Health and Energy drop by 5 until they add points.
 
 ## 8. Scope decisions (owner, after the research)
+- Sword mastery is built (Sword only; Gun and Fruit not in this version). Placeholder values, owner to confirm: +1 mastery per kill while owning a Cutlass; every 50 mastery pays +1 Sword automatically; cap 600. Mastery unlocks no moves yet.
 - First Sea cap stays at **700**. The reference's 3,000 cap belongs to later Seas.
 - Health and Energy match the reference formulas (§4, §7.16).
 - Mastery is in the Phase 3 research (§5–6), so it is in scope for Phase 3. Fist or fighting-style skills are only mentioned in the research as Melee damage, not as a separate track. Not in scope unless you add it.
