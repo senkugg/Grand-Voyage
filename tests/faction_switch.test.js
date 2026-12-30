@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { makeGame, register, say, pick, text, setup } from './helpers.js';
 import { canTravel } from '../src/engine/world.js';
 
-test('Recruiter is paused: no switch offered (faction pick is permanent until the switch rule is decided)', () => {
+test('Faction is permanent: no switch is offered at any island', () => {
   const { game } = makeGame({});
   register(game, 'u1', '1');
   say(game, 'u1', '!island');
-  assert.ok(!game.state.players.u1.menu.options.some((o) => o.key === 'npc:recruit'));
+  assert.ok(!game.state.players.u1.menu.options.some((o) => /recruit|switch/.test(o.key)));
 });
 
 test('Sloop: Pirates pay $300 once; a Sloop alone allows sailing', () => {

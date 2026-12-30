@@ -12,6 +12,8 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 - Shared: levels, stats, quests, islands, bosses, combat engine, free starter Dinghy, PvP unlock at Level 20 [S43][S65][S71].
 
 ## 2. Faction selection
+**Project decision (owner):** the faction pick is **permanent**. No switching, no second character, no recruiter. Ways to earn money from the bot are to be explored separately. The Blox Fruits switch details below are reference only.
+
 - Pick a side at every login (non-playable holding state first) [S01][S03][S69].
 - Switching mid-game: opposite-faction recruiter NPC on the starter islands and hubs in all three seas. No documented fee. Blocked while in combat. Held temporary items are lost; level and stats are kept [S73][S77][S71].
 - Known bug: switching Marine → Pirate can hide the crew button until rejoin [S71].
