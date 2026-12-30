@@ -63,9 +63,10 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 13. Percentage builds in LOW sources exceed the stat cap; not usable [S90].
 14. Accessory level and stat gates: some thresholds undocumented [S86][S82].
 15. Fishing and prayer rates are wiki-only [S80][S83].
-16. **Our health and energy base:** ours is 100 + 5 × stat (stats start at 0). The reference is 5 × (stat + 19), which gives 100 at 1. The difference is 5 at the start and is a choice in our code. Decide whether to match before Phase 3 builds (owner decision).
+16. **Health and energy base (resolved):** the owner chose to match the reference. Health = 5 × (Defense + 19), Energy = 5 × (Melee + 19). New captains start at Melee 1 and Defense 1, so both read 100. Existing captains keep their stored stats, so their Health and Energy drop by 5 until they add points.
 
-## 8. Scope notes for Phase 3 (for the owner)
-- Our First Sea cap is 700 (Phase 1). The reference's 3,000 cap belongs to later Seas. Decide whether to keep 700 for now.
-- Mastery and the fist/fighting-style track are still undecided by the owner.
+## 8. Scope decisions (owner, after the research)
+- First Sea cap stays at **700**. The reference's 3,000 cap belongs to later Seas.
+- Health and Energy match the reference formulas (§4, §7.16).
+- Mastery is in the Phase 3 research (§5–6), so it is in scope for Phase 3. Fist or fighting-style skills are only mentioned in the research as Melee damage, not as a separate track. Not in scope unless you add it.
 - No Roblox-specific feature (Robux, Plokster fragments, codes) is planned for our game.
