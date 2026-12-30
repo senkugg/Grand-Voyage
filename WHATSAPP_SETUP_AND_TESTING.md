@@ -73,6 +73,15 @@ chat with the bot**, only the owner can use:
 
 Other players get no reply and no state change.
 
+### Owner-only faction artwork upload
+
+With `OWNER_PHONE` set, in **private chat** with the bot:
+- Send a photo (PNG or JPG) with caption `!setart pirate` or `!setart marine` — the bot downloads and
+  saves it as `assets/faction-pirate.*` or `assets/faction-marine.*`, deletes any old variant for
+  that side, and clears the card cache. Then `!start` shows the new combined card.
+- `!art` — shows the exact artwork files, sizes and timestamps the bot currently sees (useful for
+  diagnosing uploads made through the host's file manager).
+
 ## 5. Live testing checklist (run with a test account and test group)
 
 Mark each item PASS/FAIL with date and tester. A FAIL means the feature is not done.
