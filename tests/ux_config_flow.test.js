@@ -299,3 +299,13 @@ test('no player-facing text contains a placeholder or a Blox Fruits name across 
     assert.doesNotMatch(all, /PLACEHOLDER|placeholder|Blox|Devil Fruit/i, sideName);
   }
 });
+
+test('config: an invite link copied with WhatsApp tracking parameters is accepted and stored clean', () => {
+  const dir = tmp();
+  const c = createConfig({ dataDir: dir, env: {} });
+  const copied = 'https://chat.whatsapp.com/ENUcLzOFs5j1UBQ20y2gci?s=cl&p=i&iam=2';
+  assert.equal(c.set('sea1_invite', copied).ok, true);
+  assert.equal(c.get('sea1_invite').value, 'https://chat.whatsapp.com/ENUcLzOFs5j1UBQ20y2gci');
+  assert.equal(c.set('sea1_invite', 'https://example.com/ENUcLzOFs5j1UBQ20y2gci').ok, false, 'other hosts refused');
+  assert.equal(c.set('sea1_invite', '120363343287444056@g.us').ok, false, 'a group JID is refused in the invite slot');
+});

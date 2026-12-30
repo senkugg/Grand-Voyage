@@ -22,10 +22,17 @@ export const SETTINGS = {
 const LINK_RE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,}$/;
 const JID_RE = /^\d{6,}(-\d+)?@g\.us$/;
 
+// WhatsApp appends tracking parameters when an invite is copied (?s=cl&p=i&iam=2). They are not part of
+// the invite code, so drop them: the stored link is always https://chat.whatsapp.com/<code>.
+export function normalizeLink(value) {
+  const raw = String(value || '').trim().split(/[?#]/)[0].replace(/\/+$/, '');
+  return LINK_RE.test(raw) ? raw : null;
+}
+
 export function validateSetting(key, value) {
   const s = SETTINGS[key];
   if (!s) return `Unknown setting "${key}". Known: ${Object.keys(SETTINGS).join(', ')}.`;
-  if (s.kind === 'link' && !LINK_RE.test(value)) return 'That is not a WhatsApp invite link (https://chat.whatsapp.com/…).';
+  if (s.kind === 'link' && !normalizeLink(value)) return 'That is not a WhatsApp invite link (https://chat.whatsapp.com/…).';
   if (s.kind === 'jid' && !JID_RE.test(value)) return 'That is not a group ID (it ends in @g.us).';
   return null;
 }
@@ -65,6 +72,7 @@ export function createConfig({ dataDir = null, env = {}, log = () => {} } = {}) 
   function set(key, value) {
     const err = validateSetting(key, value);
     if (err) return { ok: false, error: err };
+    if (SETTINGS[key].kind === 'link') value = normalizeLink(value);
     const data = readFile();
     if (data.__unreadable) return { ok: false, error: 'config.json is unreadable, so nothing was saved. Check the file on the host.' };
     const previous = data[key] || null;
