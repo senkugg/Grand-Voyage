@@ -23,7 +23,8 @@ function boot(store, extra = {}) {
   return createGame({ store, clock: () => now, env: { ...env, ...extra } });
 }
 const join = (g, id, participant = id) => g.handleGroupUpdate({ id: SEA, author: id, participants: [participant], action: 'add' });
-const tourOuts = (outs) => outs.filter((o) => o.channel === 'dm' && /Tour \d\/\d/.test(o.text));
+// Tour steps go to the First Sea group when the tour started there (a join), otherwise to the captain's DM.
+const tourOuts = (outs) => outs.filter((o) => (o.channel === 'dm' || o.channel === 'sea1') && /Tour \d\/\d/.test(o.text));
 
 test('a join to the First Sea group starts the tour for a registered player, once', () => {
   const g = makeGame(env).game;
@@ -33,7 +34,9 @@ test('a join to the First Sea group starts the tour for a registered player, onc
   assert.ok(announce, 'public arrival message sent to the First Sea group');
   assert.equal(announce.to, SEA);
   assert.deepEqual(announce.mentions, [PIRATE]);
-  assert.equal(tourOuts(outs).length, 1, 'first tour step is a DM');
+  assert.equal(tourOuts(outs).length, 1, 'first tour step is posted in the First Sea group');
+  assert.equal(tourOuts(outs)[0].channel, 'sea1');
+  assert.equal(tourOuts(outs)[0].to, SEA);
   assert.equal(g.state.players[PIRATE].tour.step, 0);
   // A duplicate join event must not restart or re-announce.
   const again = join(g, PIRATE);

@@ -68,7 +68,7 @@ export function canonicalId(jid, alt) {
 }
 
 /** Turn a raw Baileys message into a game input, or null when it should be ignored. */
-export function parseInbound(msg, generalJid) {
+export function parseInbound(msg, generalJid, sea1Jid = null) {
   if (!msg || !msg.message || !msg.key) return null;
   if (msg.key.fromMe) return null;
   const jid = msg.key.remoteJid;
@@ -77,10 +77,12 @@ export function parseInbound(msg, generalJid) {
   if (!text) return null;
 
   if (jid.endsWith('@g.us')) {
-    if (!generalJid || jid !== generalJid) return null; // other groups: not ours
+    // The First Sea group runs the guided tour; the General Group handles registration. Other groups: not ours.
+    const channel = sea1Jid && jid === sea1Jid ? 'sea1' : (generalJid && jid === generalJid ? 'general' : null);
+    if (!channel) return null;
     const senderId = canonicalId(msg.key.participant, msg.key.participantAlt);
     if (!senderId) return null;
-    return { channel: 'general', senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg) };
+    return { channel, senderId, text, chatJid: jid, msgId: msg.key.id, button: buttonOf(msg) };
   }
   if (isPrivateJid(jid)) {
     const senderId = canonicalId(jid, msg.key.remoteJidAlt);
@@ -231,7 +233,7 @@ export function createWaAdapter(opts) {
     stats.rx += 1;
     const now = Date.now();
     pruneSeen(now);
-    const input = parseInbound(msg, generalOf());
+    const input = parseInbound(msg, generalOf(), sea1Of());
     if (!input) { stats.ignored += 1; return; }
     if (input.msgId) {
       if (seen.has(input.msgId)) return;
@@ -243,7 +245,7 @@ export function createWaAdapter(opts) {
     } catch (e) {
       stats.lastError = String(e && e.message || e);
       log('[wa] game error: ' + stats.lastError);
-      outs = [{ to: input.senderId, channel: input.channel === 'general' ? 'general' : 'dm',
+      outs = [{ to: input.channel === 'sea1' ? input.chatJid : input.senderId, channel: input.channel === 'general' || input.channel === 'sea1' ? input.channel : 'dm',
         text: 'Something went wrong on our side. Please try again in a moment.' }];
     }
     deliver(outs);

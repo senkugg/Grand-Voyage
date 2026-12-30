@@ -483,7 +483,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       const ids = seaJoinIds(part);
       const p = ids.map((id) => state.players[id]).find(Boolean);
       if (p) {
-        outs.push(...startTour(p, { announce: true }));
+        outs.push(...startTour(p, { announce: true, where: 'sea1' }));
       } else {
         // Joined before registering: remember it so the tour starts right after registration.
         for (const id of ids) state.seaJoins[id] = true;
@@ -496,16 +496,16 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   function joinedBeforeRegistration(p) {
     if (!state.seaJoins || !state.seaJoins[p.id]) return [];
     delete state.seaJoins[p.id];
-    return startTour(p, { announce: true });
+    return startTour(p, { announce: true, where: 'sea1' });
   }
 
   function mentionTag(p) {
     return '@' + String(p.id).split('@')[0];
   }
 
-  function startTour(p, { announce = false } = {}) {
+  function startTour(p, { announce = false, where = 'dm' } = {}) {
     if (p.tour && p.tour.started) return [];
-    p.tour = { started: true, step: 0, done: false };
+    p.tour = { started: true, step: 0, done: false, where: where === 'sea1' && seaJid() ? 'sea1' : 'dm' };
     const outs = [];
     if (announce && seaJid()) {
       outs.push({
@@ -538,11 +538,17 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     }
   }
 
+  // Tour steps go to the First Sea group when the tour started there (joined or !tutorial in the group),
+  // otherwise to the captain's private chat. The choice is saved on the player so button taps keep the same route.
   function tourDm(p, i) {
     const buttons = i >= TOUR_LAST
       ? [{ id: 'tour:done', text: 'Open my island' }]
       : [{ id: 'tour:next', text: 'Next' }];
-    return dm(p.id, `🎓 *Tour ${i + 1}/${TOUR_LAST + 1}*\n\n${tourLines(p, i)}`, { buttons });
+    const text = `🎓 *Tour ${i + 1}/${TOUR_LAST + 1}*\n\n${tourLines(p, i)}`;
+    if (p.tour && p.tour.where === 'sea1' && seaJid()) {
+      return { channel: 'sea1', to: seaJid(), mentions: [p.id], text: `${mentionTag(p)}\n${text}`, buttons };
+    }
+    return dm(p.id, text, { buttons });
   }
 
   // Button taps from the tour: tour:next advances one step, tour:done opens the island.
@@ -830,7 +836,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       case '!travel': case '!sail': return [dm(p.id, travelMenu(p))];
       case '!sea': return [dm(p.id, seaText(p))];
       case '!tutorial': {
-        if (!p.tour || !p.tour.started) return startTour(p, { announce: false });
+        if (!p.tour || !p.tour.started) return startTour(p, { announce: false, where: channel === 'sea1' ? 'sea1' : 'dm' });
         if (p.tour.done) return [dm(p.id, 'You have finished the tour. Type !island to play.')];
         return [tourDm(p, p.tour.step)];
       }
@@ -899,6 +905,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const outs = travelNotices(now);
     const t = (text ?? '').trim();
     const p = playerOf(senderId);
+
+    // First Sea group: only the guided tour (its buttons and !tutorial) and only for captains. Everything else is ignored.
+    if (channel === 'sea1') {
+      const tourTap = button && typeof button.id === 'string' && button.id.startsWith('tour:');
+      if (!p || !(tourTap || t.toLowerCase() === '!tutorial')) return outs;
+      if (tourTap) return [...outs, ...tourButton(p, button.id, now)];
+      return [...outs, ...handleRegistered(p, t, 'sea1', now, null)];
+    }
 
     // Owner-only settings, private chat only. Non-owners are ignored silently.
     if (channel === 'dm' && /^!set\b/i.test(t) && isOwner(senderId, env)) {
