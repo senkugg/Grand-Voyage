@@ -35,6 +35,13 @@ const FACTION_WELCOME = [
   'Tap a button to choose your side.',
 ].join('\n');
 const NAME_RE = /^[A-Za-z0-9 ]+$/;
+// Captain names are echoed to the General Group, so slurs are refused. Matched on the name with spaces and
+// digits-as-letters removed, so spacing and leetspeak do not get past it.
+const BLOCKED_NAME_RE = /n[i1!l]+g+[ae3e4]*r*s?|f[a4@]+gg?[oe0i]*t?s?|c[u*]+n+t|r[e3]+t[a4]+rd|wh[o0]+re|b[i1]+tch/;
+function nameIsBlocked(name) {
+  const squashed = String(name).toLowerCase().replace(/[^a-z0-9]/g, '').replace(/0/g, 'o');
+  return BLOCKED_NAME_RE.test(squashed);
+}
 
 export function createGame({ store, clock = () => Date.now(), env = {}, config = null }) {
   const state = store.load();
@@ -408,6 +415,9 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     }
     // step === 'name'
     const name = text.trim();
+    if (nameIsBlocked(name)) {
+      return [reply('That name is not allowed on the seas. Choose another captain name.')];
+    }
     if (name.length < RULES.NAME_MIN || name.length > RULES.NAME_MAX || !NAME_RE.test(name)) {
       return [reply(`That name won't fit on a ship's bow. Use ${RULES.NAME_MIN}–${RULES.NAME_MAX} letters or numbers.`)];
     }
@@ -447,7 +457,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   function inviteText(p, sea) {
     const inv = inviteFor(p, sea, cfg);
     if (inv.missing) return `🔑 The gate to the ${inv.name} is still being prepared. Your invitation will arrive here once it opens.`;
-    return `🔑 *Your invitation to the ${inv.name}*\nJoin the group to begin your guided tour:\n${inv.link}`;
+    return `🔑 *Your invitation to the ${inv.name}*\nJoin the group to begin your guided tour:\n${inv.link}\n\nAlready in the group? Send !tutorial here to start the tour.`;
   }
 
   // ---------- First Sea join and the guided tour ----------
