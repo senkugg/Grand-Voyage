@@ -56,7 +56,7 @@ export function statRows(p) {
 }
 
 // Full private profile (only for the owner).
-export function ownProfileLines(p) {
+export function ownProfileLines(p, now = 0) {
   const need = expToNextLevel(p.level);
   return [
     `${p.faction === 'pirate' ? '🏴‍☠️' : '⚓'} *${p.name}* · ${p.faction === 'pirate' ? 'Pirate' : 'Marine'}`,
@@ -65,6 +65,7 @@ export function ownProfileLines(p) {
     `❤️ HP ${maxHp(p)} · ⚡ Energy ${maxEnergy(p)}`,
     `📊 Melee ${p.stats.melee} · Defense ${p.stats.defense}` + (p.owned.cutlass ? ` · Sword ${p.stats.sword}` : ' · Sword 🔒'),
     ...(p.owned.cutlass ? [`🗡️ Sword mastery ${p.mastery?.sword ?? 0}/${RULES.SWORD_MASTERY_CAP}`] : []),
+    ...((p.expBoostUntil || 0) > now ? [`⚡ EXP boost: ${Math.ceil((p.expBoostUntil - now) / 60000)} min left (×${RULES.EXP_BOOST_MULTIPLIER} EXP)`] : []),
     `⛵ ${p.unlockedSeas.includes(2) ? 'Sea 1 + Sea 2' : 'Sea 1 (First Sea)'}`,
     `📍 Location: ${ISLANDS[p.location]?.name ?? p.location}`,
     p.quest ? `🎯 Active quest: ${QUESTS[p.quest.id]?.name ?? p.quest.id}` : '🎯 No active contract — speak to the Quest Giver here',

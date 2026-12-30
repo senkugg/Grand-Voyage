@@ -326,6 +326,12 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       if (p.owned.cutlass) opts.push({ key: 'spend:sword:1', label: '+1 Sword' });
       if (p.statPoints >= 5) opts.push({ key: 'spend:melee:5', label: '+5 Melee' });
     }
+    // Stat reset (!respec): offered only when there is something to give back.
+    if (p.travel === null || p.travel === undefined) {
+      const bonus = Math.floor((p.mastery?.sword ?? 0) / RULES.SWORD_MASTERY_PER_BONUS_POINT);
+      const refund = (p.stats.melee - 1) + (p.stats.defense - 1) + (p.stats.sword - bonus);
+      if (refund > 0 && p.beli >= RULES.RESPEC_PRICE_BELI) opts.push({ key: 'respec:confirm', label: `Reset stats $${RULES.RESPEC_PRICE_BELI}` });
+    }
     opts.push({ key: 'back', label: 'Back to island' });
     const head = `📊 *Your stats*\n${p.statPoints > 0 ? `🟢 ${p.statPoints} point${p.statPoints === 1 ? '' : 's'} to spend` : 'No points to spend yet'}`;
     const hint = p.statPoints > 0 ? '\n\n_To add a set amount, type_ !spend melee 5 _(or defense, sword)._' : '';
@@ -763,6 +769,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       '📍 !island — your island, its people and actions',
       '⚔️ !quest — your contract · !hunt — fight for it',
       '👤 !profile — your captain card · !stats — stat points',
+      '🔁 !respec — reset your stats for a Beli fee',
       '⛵ !map — charted waters · !travel — sail · !compass — next island',
       '🎓 !tutorial — replay the guided tour',
     ].join('\n');
@@ -870,8 +877,9 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       }
       case 'gate': out.push(gateAction(p, arg, now)); break;
       case 'stats': out.push(statsMenu(p)); break;
+      case 'respec': out.push(respec(p, arg === 'confirm')); out.push(statsMenu(p)); break;
       case 'spend': out.push(spend(p, arg, Number(extra ?? 1))); break;
-      case 'profile': out.push(profileOut(p, ownProfileLines(p).join('\n'))); break;
+      case 'profile': out.push(profileOut(p, ownProfileLines(p, now).join('\n'))); break;
       case 'map': out.push(withMenu(p, 'map', mapLines(p).join('\n'), [{ key: 'travel', label: 'Sailing' }, { key: 'back', label: 'My island' }])); break;
       case 'quest': out.push(questStatus(p)); break;
       default: out.push('That option is not available.');
@@ -1034,7 +1042,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         if (p.tour.done) return [dm(p.id, 'You have finished the tour. Type !island to play.')];
         return [tourDm(p, p.tour.step)];
       }
-      case '!profile': return [profileOut(p, withMenu(p, 'profile', ownProfileLines(p).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
+      case '!profile': return [profileOut(p, withMenu(p, 'profile', ownProfileLines(p, clock()).join('\n'), [{ key: 'stats', label: 'My stats' }, { key: 'back', label: 'My island' }]))];
       case '!setpic': return [dm(p.id, 'To set your profile picture: send a photo in this private chat with the caption !setpic. JPG or PNG, any picture you like.')];
       case '!start': return [dm(p.id, 'You already have a captain. Type !profile.')];
       case '!home': return [dm(p.id, withMenu(p, 'home', 'There is no Home Point in the First Sea.', [{ key: 'back', label: 'My island' }]))];

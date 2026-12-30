@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGame, say, text, register, acceptFromGiver, setup, huntOnce } from './helpers.js';
 import { ownProfileLines } from '../src/engine/player.js';
+const RULES_RESPEC = 500;
 import { RULES } from '../src/content/rules.js';
 
 function captain() {
@@ -59,4 +60,22 @@ test('profile shows Sword mastery once the Cutlass is owned', () => {
   assert.ok(!ownProfileLines(p).some((l) => /Sword mastery/.test(l)));
   setup(game, 'u1', { cutlass: true });
   assert.ok(ownProfileLines(p).some((l) => /Sword mastery 0\/600/.test(l)));
+});
+
+test('Phase 3 is reachable: help lists !respec, the stats menu offers a reset, and the profile shows an active boost', async () => {
+  const { makeGame: mk, say, text, pick, register } = await import('./helpers.js');
+  const { game, clock } = mk({});
+  register(game, 'u1', '1');
+  say(game, 'u1', '!island');
+  assert.match(text(say(game, 'u1', '!help')), /!respec/);
+  const p = game.state.players.u1;
+  p.stats.melee = 6; p.beli = 5000;
+  say(game, 'u1', '!stats');
+  assert.ok(p.menu.options.some((o) => o.key === 'respec:confirm'));
+  pick(game, 'u1', 'respec:confirm');
+  assert.equal(p.stats.melee, 1);     // the button does the reset and charges the price
+  assert.equal(p.beli, 5000 - RULES_RESPEC);
+  say(game, 'u1', '!stats');
+  p.expBoostUntil = clock.now + 30 * 60000;
+  assert.match(text(say(game, 'u1', '!profile')), /EXP boost: 30 min left/);
 });

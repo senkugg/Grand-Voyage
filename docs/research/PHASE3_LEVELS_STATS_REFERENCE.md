@@ -71,3 +71,21 @@ Source tiers: **FW** first-hand · **IND** independent editorial · **WIKI** com
 - Health and Energy match the reference formulas (§4, §7.16).
 - Mastery is in the Phase 3 research (§5–6), so it is in scope for Phase 3. Fist or fighting-style skills are only mentioned in the research as Melee damage, not as a separate track. Not in scope unless you add it.
 - No Roblox-specific feature (Robux, Plokster fragments, codes) is planned for our game.
+
+## 9. Build status (Phase 3, this branch)
+Automated tests only. No live WhatsApp check yet.
+
+| Research item | Status | Where |
+|---|---|---|
+| Level EXP formula ⌈2·L^2.3+84⌉ | Built (matches) | `src/engine/levels.js` |
+| First Sea cap 700 | Built (owner decision) | `src/content/rules.js` |
+| +3 stat points per level | Built | `STAT_POINTS_PER_LEVEL` |
+| Health 5×(Defense+19), Energy 5×(Melee+19) | Built (owner decision) | `src/engine/player.js` |
+| Mastery counter, cap 600, bonus points | Built, Sword only. Gain per kill and points-per-bonus are placeholders | `swordMastery` in `src/game.js` |
+| Mastery unlocks moves | Not built: no moves exist in the game | — |
+| Stat reset (`!respec`, button in stats menu) | Built. Price 500 Beli is a placeholder. Research's fragment, Robux and code costs not in game | `respec` in `src/game.js` |
+| EXP boost ×2, duration stacks, time-priced, limited stock | Built. Times, prices, stock (2 per 6h) are placeholders | `EXP_BOOST_*` in `rules.js` |
+| Low-level EXP penalty | Built. 50 levels below halves kill EXP (placeholder, owner delegated) | `killXp` in `src/game.js` |
+| Quest and kill EXP amounts | Existing values, not from research (not published) | `src/content/quests.js`, `KILL_XP` |
+
+Owner decisions still open: the placeholder values above, and whether mastery should unlock moves once moves exist.
