@@ -392,11 +392,18 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   }
 
   // One kill of `enemy`. Returns { lines, won }.
+  // Kill EXP, halved when the enemy is far below the captain's level (low-level penalty).
+  function killXp(p, enemyLevel) {
+    const low = p.level - enemyLevel >= RULES.LOW_LEVEL_EXP_THRESHOLD;
+    return low ? Math.floor(RULES.KILL_XP * RULES.LOW_LEVEL_EXP_FACTOR) : RULES.KILL_XP;
+  }
+
   function resolveKill(p, enemy) {
     const lines = [];
     p.tutorial.kills += 1;
-    lines.push(...grant(p, { xp: RULES.KILL_XP, beli: RULES.KILL_BELI }));
-    lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${boostedXp(p, RULES.KILL_XP)} EXP${boostLeft(p, clock()) ? ' (boosted)' : ''}, +$${RULES.KILL_BELI}`);
+    const xp = killXp(p, enemy.level);
+    lines.push(...grant(p, { xp, beli: RULES.KILL_BELI }));
+    lines.unshift(`⚔️ Defeated ${enemy.name} (Lv ${enemy.level}). +${boostedXp(p, xp)} EXP${boostLeft(p, clock()) ? ' (boosted)' : ''}, +$${RULES.KILL_BELI}`);
     lines.push(...swordMastery(p));
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && !q.isBoss && q.enemyId === enemy.id && q.island === p.location) {
@@ -487,7 +494,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (q && q.isBoss && q.enemyId === bossId && q.island === p.location) {
       out.push(...completeQuest(p, q));
     } else {
-      out.push(...grant(p, { xp: RULES.KILL_XP, beli: RULES.KILL_BELI }));
+      out.push(...grant(p, { xp: killXp(p, b.level), beli: RULES.KILL_BELI }));
     }
     return out.join('\n');
   }

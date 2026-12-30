@@ -46,6 +46,10 @@ export const RULES = {
   // PLACEHOLDERS (owner to confirm).
   EXP_BOOST_STOCK_PER_WINDOW: 2,
   EXP_BOOST_WINDOW_MINUTES: 360,
+  // Research: Phase 3 — low-level EXP penalty. Threshold and effect are undocumented; sources claim 50–200 levels below.
+  // Our choice (owner delegated): 50 levels below the enemy, EXP from the kill halved. PLACEHOLDERS, owner may change.
+  LOW_LEVEL_EXP_THRESHOLD: 50,
+  LOW_LEVEL_EXP_FACTOR: 0.5,
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.

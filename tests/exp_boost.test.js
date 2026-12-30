@@ -100,3 +100,17 @@ test('each captain can buy 2 boosts per window; the third is sold out until rest
   assert.ok(p.menu.options.some((o) => o.key === 'shop:boost:30'));
   assert.equal(p.beli, beli);
 });
+
+test('low-level penalty: a kill 50+ levels below gives half EXP; the boost still doubles it', () => {
+  const { game, clock } = captainAtSwordDealer();
+  const p = game.state.players.u1;
+  acceptFromGiver(game, 'u1', 'pirate_bandits');
+  say(game, 'u1', '!island');
+  p.level = 60;   // enemy is Lv 5: 55 levels below
+  huntOnce(game, 'u1');
+  assert.equal(p.exp, Math.floor(RULES.KILL_XP * RULES.LOW_LEVEL_EXP_FACTOR));
+  p.exp = 0;
+  p.expBoostUntil = clock.now + 10 * MIN;
+  huntOnce(game, 'u1');
+  assert.equal(p.exp, Math.floor(RULES.KILL_XP * RULES.LOW_LEVEL_EXP_FACTOR) * RULES.EXP_BOOST_MULTIPLIER);
+});
