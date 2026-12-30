@@ -731,7 +731,13 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         } else if (arg === 'dinghy') {
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
           else if (p.owned.dinghy) out.push('You already have a Dinghy.');
-          else { p.owned.dinghy = true; p.tutorial.shopped = true; revealAround(p); out.push('Boat Dealer: "Your free Dinghy is ready. Crossroads Hub is now on your chart."'); }
+          else {
+            // The Dinghy charts Crossroads Hub only. It must not chart the neighbours of where you stand (that let captains sail to islands they have not reached).
+            p.owned.dinghy = true; p.tutorial.shopped = true;
+            const known = knownDestinations(p);
+            if (!known.includes('middle_town')) known.push('middle_town');
+            out.push('Boat Dealer: "Your free Dinghy is ready. Crossroads Hub is now on your chart."');
+          }
         }
         break;
       case 'explore':
@@ -794,7 +800,11 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     }
     if (stat === 'sword' && !p.owned.cutlass) return '🔒 Sword opens when you buy a Cutlass.';
     if (!Number.isInteger(n) || n < 1) return 'Points must be a whole number of at least 1.';
-    if (n > p.statPoints) return `You have ${p.statPoints} stat points.`;
+    if (n > p.statPoints) {
+      return p.statPoints > 0
+        ? `Not enough points: you have ${p.statPoints}. Type !spend ${stat} ${p.statPoints} to use them all.`
+        : 'You have no stat points yet. Points come from leveling up.';
+    }
     p.stats[stat] += n;
     p.statPoints -= n;
     p.tutorial.statSpent += 1;
