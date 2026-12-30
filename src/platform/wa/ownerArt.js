@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { ISLANDS } from '../../content/islands.js';
 import { downloadMediaMessage } from 'baileys';
 import { FACTION_ARTWORK } from '../../content/assets.js';
 import { isOwner } from '../owner.js';
@@ -56,13 +57,17 @@ export async function handleOwnerArt(msg, { env, assetRoot, artDir = null, send,
   }
 
   const side = (/^!setart\s+(pirate|marine)\b/i.exec(text) || [])[1];
-  if (!side) {
-    await reply('Send a photo with caption !setart pirate or !setart marine.');
+  // Island artwork: !setart pirate_start (or !setart island pirate_start). The id must be a real island.
+  const islandId = side ? null : ((/^!setart\s+(?:island\s+)?([a-z_]+)\b/i.exec(text) || [])[1] || '').toLowerCase();
+  const island = islandId && ISLANDS[islandId] ? islandId : null;
+  if (!side && !island) {
+    await reply('Send a photo with caption !setart pirate, !setart marine, or an island id such as !setart pirate_start.');
     return true;
   }
+  const label = side || ('island ' + island);
   const image = msg.message && msg.message.imageMessage;
   if (!image) {
-    await reply('Send your image as a photo with the caption !setart ' + side + '.');
+    await reply('Send your image as a photo with the caption !setart ' + label + '.');
     return true;
   }
   if (image.mimetype && !/^image\/(png|jpe?g)$/i.test(image.mimetype)) {
@@ -76,7 +81,8 @@ export async function handleOwnerArt(msg, { env, assetRoot, artDir = null, send,
     if (!ext) { await reply('That file is not a PNG or JPG image.'); return true; }
     const dir = artDir ? path.resolve(artDir) : path.resolve(assetRoot, 'assets');
     fs.mkdirSync(dir, { recursive: true });
-    const stem = path.join(dir, 'faction-' + side);
+    const stem = side ? path.join(dir, 'faction-' + side) : path.join(dir, 'islands', island);
+    fs.mkdirSync(path.dirname(stem), { recursive: true });
     // Remove old variants so a stale .png can never shadow the freshly uploaded .jpg.
     for (const v of VARIANTS) {
       const f = stem + v;
@@ -86,7 +92,9 @@ export async function handleOwnerArt(msg, { env, assetRoot, artDir = null, send,
     fs.writeFileSync(dest, buf);
     invalidateFactionCard();
     log('[art] owner replaced ' + side + ' artwork: ' + dest + ' (' + buf.length + ' bytes)');
-    await reply(`Saved ${side} artwork (${Math.round(buf.length / 1024)} KB). Send !start in the General Group to see the new card.`);
+    await reply(side
+      ? `Saved ${side} artwork (${Math.round(buf.length / 1024)} KB). Send !start in the General Group to see the new card.`
+      : `Saved artwork for ${ISLANDS[island].name} (${Math.round(buf.length / 1024)} KB). Players see it on their island screen.`);
   } catch (e) {
     log('[art] upload failed: ' + ((e && e.message) || e));
     await reply('Could not download that image (' + ((e && e.message) || e) + '). Try sending it again.');

@@ -155,7 +155,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (isl.services.includes('sword')) here.push('Sword Dealer');
     if (isl.services.includes('dinghy')) here.push('Boat Dealer');
     let header = `📍 *${isl.name}* · Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n_${isl.blurb}_` : '')
-      + (here.length ? `\n👥 Here: ${here.join(' · ')}` : '');
+      + (here.length ? `\n\n👥 *People here*\n${here.map((h) => `• ${h}`).join('\n')}` : '');
     const contract = p.quest && QUESTS[p.quest.id].island === isl.id ? `\n🎯 ${QUESTS[p.quest.id].name}: ${QUESTS[p.quest.id].isBoss ? 'defeat ' + QUESTS[p.quest.id].enemyName : `${p.quest.progress}/${QUESTS[p.quest.id].count} ${QUESTS[p.quest.id].enemyName}`}` : '';
     if (contract) header = header + contract;
     return withMenu(p, 'island', header.trimEnd(), opts);
