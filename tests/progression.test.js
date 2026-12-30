@@ -126,6 +126,6 @@ test('spending stat points: Melee adds Energy +5 per point; locked rows are refu
   assert.match(text(say(game, 'u1', '!spend sword 1')), /Sword opens when you buy a Cutlass/);
   assert.match(text(say(game, 'u1', '!spend gun 1')), /Gun is locked/);
   assert.match(text(say(game, 'u1', '!spend blox_fruit 1')), /Fruits are not in this version yet/);
-  assert.match(text(say(game, 'u1', '!spend melee 50')), /You have 9 stat points/);
+  assert.match(text(say(game, 'u1', '!spend melee 50')), /Not enough points: you have 9/);
   assert.match(text(say(game, 'u1', '!spend melee 0')), /at least 1/);
 });

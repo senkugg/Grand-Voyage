@@ -18,6 +18,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { composeFactionCard } from './factionCard.js';
 import { renderMapPng } from './mapImage.js';
+import { downloadMediaMessage } from 'baileys';
+import { savePlayerPic, removePlayerPic } from './playerPic.js';
 
 export const SEND_GAP_MS = 450;
 export const SEND_TIMEOUT_MS = 25000;
@@ -250,6 +252,31 @@ export function createWaAdapter(opts) {
     if (input.msgId) {
       if (seen.has(input.msgId)) return;
       seen.set(input.msgId, now + DEDUPE_TTL_MS);
+    }
+    // Profile picture commands are handled here: they need the photo file, not game state.
+    if (input.channel === 'dm' && /^!(setpic|removepic)\b/i.test(input.text || '')) {
+      const replyTo = (text) => deliver([{ channel: 'dm', to: input.senderId, text, quoted: msg }]);
+      if (/^!removepic\b/i.test(input.text)) {
+        const removed = removePlayerPic(artDir, input.senderId);
+        replyTo(removed ? 'Your profile picture is removed.' : 'You have no profile picture set.');
+        return;
+      }
+      if (msg.message && msg.message.imageMessage) {
+        try {
+          const download = opts.download || downloadMediaMessage;
+          const sock = getSock();
+          const buf = await download(msg, 'buffer', {}, sock ? { reuploadRequest: sock.updateMediaMessage } : undefined);
+          await savePlayerPic(artDir, input.senderId, buf);
+          replyTo('✅ Profile picture saved. Type !profile to see it.');
+          log('[pic] captain picture saved');
+        } catch (e) {
+          const why = (e && e.message) || String(e);
+          log('[pic] not saved: ' + why);
+          replyTo(`Could not save that picture (${why}). Send a PNG or JPG photo with the caption !setpic.`);
+        }
+        return;
+      }
+      // Caption only: the game explains how to set a picture.
     }
     let outs;
     try {
