@@ -14,6 +14,8 @@
 //                       prefixed 'rpg-' but never share a database with another WhatsApp bot.
 //                       Without them, state lives only on this disk.
 //   SEA1_INVITE_LINK / SEA2_INVITE_LINK  Sea invite links (placeholders are used when unset).
+//   OWNER_PHONE (or OWNER_JID)  Owner identity for the private !wipe admin command (digits only for
+//                       OWNER_PHONE, e.g. 234...). No owner set = !wipe is disabled for everyone.
 //
 // Run exactly ONE replica. Two processes on one WhatsApp session evict each other.
 
