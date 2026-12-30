@@ -162,7 +162,7 @@ test('!help shows a short guide with buttons, and each button opens its real scr
   assert.match(dm.text, /captain's guide/);
   assert.deepEqual(dm.buttons.map((b) => b.text), ['My island', 'My quest', 'My stats', 'Sailing', 'Map']);
   assert.doesNotMatch(dm.text, /Unknown|PLACEHOLDER/);
-  assert.match(text(tap(game, PIRATE, 'stats')), /Stat points:/);
+  assert.match(text(tap(game, PIRATE, 'stats')), /to spend|No points to spend/);
   say(game, PIRATE, '!help');
   assert.match(text(tap(game, PIRATE, 'quest')), /No active quest|Quest/);
   say(game, PIRATE, '!help');
@@ -175,8 +175,8 @@ test('!stats opens the stats screen, never the island menu', () => {
   const { game } = makeGame({});
   register(game, PIRATE, '1', 'Ada Ross');
   const out = text(say(game, PIRATE, '!stats'));
-  assert.match(out, /Stat points:/);
-  assert.match(out, /Melee:/);
+  assert.match(out, /to spend|No points to spend/);
+  assert.match(out, /Melee/);
   assert.doesNotMatch(out, /Tap a button below|island menu/);
 });
 

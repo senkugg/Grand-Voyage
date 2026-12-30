@@ -15,7 +15,7 @@ test('Sword Dealer: refused without money, bought with money, then the Sword row
   assert.match(text([pick(game, 'u1', 'shop:cutlass')]), /Cutlass/);
   assert.equal(game.state.players.u1.beli, 500);
   assert.equal(game.state.players.u1.owned.cutlass, true);
-  assert.match(text(say(game, 'u1', '!stats')), /Sword: 0/);
+  assert.match(text(say(game, 'u1', '!stats')), /Sword\*?\s+0/);
   game.state.players.u1.statPoints = 2;
   assert.match(text(say(game, 'u1', '!spend sword 1')), /Spent 1 on sword/);
 });
