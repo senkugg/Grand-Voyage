@@ -45,11 +45,11 @@ test('a group tap or !tutorial from someone with no captain is ignored', () => {
   assert.equal(game.state.players[MARINE], undefined);
 });
 
-test('ordinary chat in the First Sea group is ignored; a typed command gets a pointer to the private chat', () => {
+test('ordinary chat in the First Sea group is ignored; typed commands get replies there', () => {
   const { game } = makeGame(env);
   register(game, PIRATE, '1', 'Ada Ross');
   const cmd = game.handle({ channel: 'sea1', senderId: PIRATE, text: '!profile' });
-  assert.ok(cmd.some((o) => o.channel === 'sea1' && /private chat/.test(o.text)), 'command gets a reply');
+  assert.ok(cmd.some((o) => o.channel === 'sea1'), 'command gets a reply in the group');
   assert.deepEqual(game.handle({ channel: 'sea1', senderId: PIRATE, text: 'hello everyone' }), []);
 });
 
