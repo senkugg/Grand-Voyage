@@ -20,3 +20,16 @@ test('!island and !tutorial still work in the First Sea group', () => {
   assert.match(text(say(game, 'u1', '!island', 'sea1')), /Rustwater Cove|Bastion Quay/);
   assert.ok(text(say(game, 'u1', '!tutorial', 'sea1')).length > 0);
 });
+
+// Every captain command must respond in the First Sea group. Add new commands to this list.
+test('every captain command responds in the First Sea group', () => {
+  const { game } = makeGame({ SEA1_GROUP_JID: '120363000000000001@g.us', SEA1_INVITE_LINK: 'https://chat.whatsapp.com/TESTLINK12345' });
+  register(game, 'u1', '1', 'Test');
+  const commands = ['!help', '!island', '!here', '!map', '!quest', '!abandon', '!hunt', '!stats', '!respec',
+    '!spend melee 1', '!compass', '!travel', '!sail', '!sea', '!tutorial', '!profile'];
+  for (const cmd of commands) {
+    const out = say(game, 'u1', cmd, 'sea1');
+    assert.ok(out.length > 0, `${cmd} gets no reply in the First Sea group`);
+    assert.ok(out.every((o) => o.channel === 'sea1'), `${cmd} replies outside the group`);
+  }
+});
