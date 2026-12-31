@@ -47,6 +47,7 @@ test('map: buying the Dinghy charts Crossroads Hub only; sailing there reveals t
   assert.equal(p.location, 'middle_town');
   assert.ok(p.discovered.includes('jungle'), 'neighbours of the arrival island are charted');
   pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'travel');
+  setup(game, 'u1', { level: 10 });   // Verdant Reach is for Lv 10+
   pick(game, 'u1', 'go:jungle');
   clock.now += 4 * 60 * 1000;
   game.tick();

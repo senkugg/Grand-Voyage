@@ -20,6 +20,10 @@ export function canTravel(p, to) {
     return { ok: false, reason: `Route blocked. Visit ${islandName(dest.requiresVisited)} first.` };
   }
   if (!p.owned.dinghy && !p.owned.sloop) return { ok: false, reason: 'You need a boat. Claim the free Dinghy at a Boat Dealer.' };
+  // Level gate: an island's level band is the level a captain needs to sail there.
+  if (p.level < dest.band[0]) {
+    return { ok: false, reason: `${dest.name} is for Level ${dest.band[0]}+. You are Level ${p.level}.` };
+  }
   return { ok: true };
 }
 
