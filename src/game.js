@@ -230,27 +230,34 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return image ? { channel: 'dm', to: p.id, text, image } : dm(p.id, text);
   }
 
-  function npcMenu(p, kind) {
+  function npcMenu(p, kind, view = 'greet') {
     const isl = ISLANDS[p.location];
     if (kind === 'quest') return questGiverMenu(p);
-    // Shop NPCs: a name, a short line, one offer with its price and what it does, then the next step.
+    // Shop NPCs talk first (a greeting and a question), then list their goods when the captain asks.
     if (kind === 'sword') {
       if (!isl.services.includes('sword')) return 'There is no Sword Dealer here.';
-      const head = '🗡️ *Sword Dealer*\n_"A good blade opens new paths, captain."_';
+      const head = '🗡️ *Sword Dealer*';
+      if (view !== 'browse') {
+        return withMenu(p, 'npc', `${head}\n_"A good blade opens new paths, captain. What are you after?"_`, [
+          { key: 'npc:sword:browse', label: 'Browse goods' },
+          { key: 'back', label: 'Back to island' },
+        ]);
+      }
       const opts = [];
-      let body;
+      let body = `${head}\n_"Take your pick."_\n\n*Goods*`;
       if (p.owned.cutlass) {
-        body = '\n\nYou already carry a Cutlass. Train your Sword stat to wield it well.';
+        body += '\n\n*Cutlass* — you own it. Train your Sword stat to wield it well.';
       } else {
         const short = Math.max(0, RULES.CUTLASS_PRICE - p.beli);
-        body = `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.\n\nYou have $${p.beli}` + (short ? ` · need $${short} more.` : ' · you can afford it.');
+        body += `\n\n*Cutlass* — $${RULES.CUTLASS_PRICE}\nOpens your Sword stat.` + (short ? ` Need $${short} more.` : ' You can afford it.');
         if (!short) opts.push({ key: 'shop:cutlass', label: `Buy Cutlass $${RULES.CUTLASS_PRICE}` });
       }
       // EXP boost: sold by time. Buying while one is active adds the minutes.
       const now = clock();
       const left = boostLeft(p, now);
       const stock = boostStock(p, now);
-      body += `\n\n*EXP Boost* — ×${RULES.EXP_BOOST_MULTIPLIER} EXP for the time you buy.` + (left ? `\n⚡ Active: ${Math.ceil(left / MIN)} min left.` : '');
+      body += `\n\n*EXP Boost* — ×${RULES.EXP_BOOST_MULTIPLIER} EXP for the time you buy.`;
+      if (left) body += `\n⚡ Active: ${Math.ceil(left / MIN)} min left.`;
       body += stock.left > 0
         ? `\nStock: ${stock.left}/${RULES.EXP_BOOST_STOCK_PER_WINDOW} left · restocks in ${fmtWait(stock.resetsIn)}.`
         : `\nSold out for now. Restocks in ${fmtWait(stock.resetsIn)}.`;
@@ -259,18 +266,25 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           if (p.beli >= o.price) opts.push({ key: `shop:boost:${o.minutes}`, label: `${o.minutes} min · $${o.price}` });
         }
       }
+      opts.push({ key: 'npc:sword', label: 'Back to Sword Dealer' });
       opts.push({ key: 'back', label: 'Back to island' });
-      return withMenu(p, 'npc', head + body, opts);
+      return withMenu(p, 'npc', body, opts);
     }
     if (kind === 'boat') {
       if (!isl.services.includes('dinghy')) return 'There is no Boat Dealer here.';
-      const head = '⛵ *Boat Dealer*\n_"Every captain needs a hull. Where will you sail?"_';
+      const head = '⛵ *Boat Dealer*';
+      if (view !== 'browse') {
+        return withMenu(p, 'npc', `${head}\n_"Every captain needs a hull. Where will you sail?"_`, [
+          { key: 'npc:boat:browse', label: 'Browse boats' },
+          { key: 'back', label: 'Back to island' },
+        ]);
+      }
       const opts = [];
-      let body;
+      let body = `${head}\n_"Take your pick."_\n\n*Boats*`;
       if (p.owned.dinghy) {
-        body = '\n\nYou already have a Dinghy. Ready to sail?';
+        body += '\n\n*Dinghy* — you own it. Ready to sail?';
       } else {
-        body = '\n\n*Free Dinghy*\nYour first boat, at no cost.\nIt charts Crossroads Hub so you can sail there.';
+        body += '\n\n*Free Dinghy*\nYour first boat, at no cost. It charts Crossroads Hub so you can sail there.';
         opts.push({ key: 'shop:dinghy', label: 'Claim free Dinghy' });
       }
       // Sloop: Marines pay half price (Blox Fruits: $300 Pirates, $150 Marines).
@@ -279,13 +293,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         body += '\n\n*Sloop* — you own it.';
       } else {
         const short = Math.max(0, sloopPrice - p.beli);
-        body += `\n\n*Sloop* — $${sloopPrice}\nA faster hull for your voyages.` + (short ? ` · need $${short} more.` : ' · you can afford it.');
+        body += `\n\n*Sloop* — $${sloopPrice}\nA faster hull for your voyages.` + (short ? ` Need $${short} more.` : ' You can afford it.');
         if (!short) opts.push({ key: 'shop:sloop', label: `Buy Sloop $${sloopPrice}` });
       }
       body += '\n\n_Brigade and Grand Brigade are not for sale yet._';
+      opts.push({ key: 'npc:boat', label: 'Back to Boat Dealer' });
       opts.push({ key: 'travel', label: 'Sailing chart' });
       opts.push({ key: 'back', label: 'Back to island' });
-      return withMenu(p, 'npc', head + body, opts);
+      return withMenu(p, 'npc', body, opts);
     }
     if (kind === 'detective') {
       if (isl.id !== 'prison') return 'The Military Detective is at Stonegate Keep.';
@@ -760,6 +775,10 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
   function compassHint(p) {
     const t = compassTarget(p);
     if (!t) return null;
+    // Only say something when the next island changes, not on every level-up.
+    const key = t.charted ? `c:${t.id}` : `u:${compassIsland(p)}`;
+    if (p.compassSeen === key) return null;
+    p.compassSeen = key;
     if (!t.charted) return '🧭 Compass: your next suitable island is not on your chart yet. Sail to a neighbouring island to chart it.';
     const isl = ISLANDS[t.id];
     return `🧭 Compass: ${isl.name} suits your level (Lv ${isl.band[0]}–${isl.band[1]}).`;
@@ -805,7 +824,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     switch (kind) {
       case 'back': out.push(islandMenu(p)); break;
       case 'giver': out.push(questGiverMenu(p, { all: arg === 'all' })); break;
-      case 'npc': out.push(npcMenu(p, arg)); break;
+      case 'npc': out.push(npcMenu(p, arg, extra)); break;
       case 'inspect':
         if (p.tutorial.stage === 'arrive') p.tutorial.stage = 'inspect';
         out.push(questDetailMenu(p, arg));
@@ -844,7 +863,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           if (!isl.services.includes('sword')) out.push('No Sword Dealer here.');
           else if (p.owned.cutlass) out.push('You already own a Cutlass.');
           else if (p.beli < RULES.CUTLASS_PRICE) out.push(`A Cutlass costs $${RULES.CUTLASS_PRICE}. You have $${p.beli}.`);
-          else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`✅ You bought a Cutlass for $${RULES.CUTLASS_PRICE}. Your Sword stat is open.`); out.push(npcMenu(p, 'sword')); }
+          else { p.beli -= RULES.CUTLASS_PRICE; p.owned.cutlass = true; p.tutorial.shopped = true; out.push(`✅ You bought a Cutlass for $${RULES.CUTLASS_PRICE}. Your Sword stat is open.`); out.push(npcMenu(p, 'sword', 'browse')); }
         } else if (arg === 'boost') {
           const minutes = Number(extra);
           const opt = RULES.EXP_BOOST_OPTIONS.find((o) => o.minutes === minutes);
@@ -858,14 +877,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
             p.expBoostUntil = Math.max(now, p.expBoostUntil || 0) + minutes * MIN;
             const total = Math.ceil(boostLeft(p, now) / MIN);
             out.push(`✅ EXP boost bought: ×${RULES.EXP_BOOST_MULTIPLIER} EXP, ${minutes} min for $${opt.price}. ${total} min left in total.`);
-            out.push(npcMenu(p, 'sword'));
+            out.push(npcMenu(p, 'sword', 'browse'));
           }
         } else if (arg === 'sloop') {
           const price = RULES.SLOOP_PRICE[p.faction];
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
           else if (p.owned.sloop) out.push('You already own a Sloop.');
           else if (p.beli < price) out.push(`A Sloop costs $${price}. You have $${p.beli}.`);
-          else { p.beli -= price; p.owned.sloop = true; p.tutorial.shopped = true; out.push(`✅ You bought a Sloop for $${price}.`); out.push(npcMenu(p, 'boat')); }
+          else { p.beli -= price; p.owned.sloop = true; p.tutorial.shopped = true; out.push(`✅ You bought a Sloop for $${price}.`); out.push(npcMenu(p, 'boat', 'browse')); }
         } else if (arg === 'dinghy') {
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
           else if (p.owned.dinghy) out.push('You already have a Dinghy.');
@@ -875,7 +894,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
             const known = knownDestinations(p);
             if (!known.includes('middle_town')) known.push('middle_town');
             out.push('✅ Your free Dinghy is ready. Crossroads Hub is now on your chart.');
-            out.push(npcMenu(p, 'boat'));
+            out.push(npcMenu(p, 'boat', 'browse'));
           }
         }
         break;

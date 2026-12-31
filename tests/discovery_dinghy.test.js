@@ -9,7 +9,7 @@ test('buying the Dinghy charts Crossroads Hub only; uncharted islands stay hidde
   const p = game.state.players.u1;
   assert.deepEqual(knownDestinations(p), [p.location]);
   // Claim the free Dinghy at the Boat Dealer.
-  say(game, 'u1', '!island'); pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'shop:dinghy');
+  say(game, 'u1', '!island'); pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'npc:boat:browse'); pick(game, 'u1', 'shop:dinghy');
   const known = knownDestinations(p);
   assert.ok(p.owned.dinghy, 'dinghy claimed');
   assert.ok(known.includes('middle_town'), 'Crossroads Hub charted');

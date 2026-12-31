@@ -16,7 +16,7 @@ test('Sloop: Pirates pay $300 once; a Sloop alone allows sailing', () => {
   setup(game, 'u1', { beli: 350 });
   const p = game.state.players.u1;
   say(game, 'u1', '!island');
-  assert.match(text([pick(game, 'u1', 'npc:boat')]), /Sloop\W+\$300/);
+  assert.match(text([pick(game, 'u1', 'npc:boat'), pick(game, 'u1', 'npc:boat:browse')]), /Sloop\W+\$300/);
   assert.match(text([pick(game, 'u1', 'shop:sloop')]), /bought a Sloop for \$300/);
   assert.equal(p.beli, 50);
   assert.equal(p.owned.sloop, true);
@@ -30,7 +30,7 @@ test('Sloop: Marines see and pay the $150 price', () => {
   setup(game, 'u2', { beli: 200 });
   const p = game.state.players.u2;
   say(game, 'u2', '!island');
-  assert.match(text([pick(game, 'u2', 'npc:boat')]), /Sloop\W+\$150/);
+  assert.match(text([pick(game, 'u2', 'npc:boat'), pick(game, 'u2', 'npc:boat:browse')]), /Sloop\W+\$150/);
   assert.match(text([pick(game, 'u2', 'shop:sloop')]), /bought a Sloop for \$150/);
   assert.equal(p.beli, 50);
 });
@@ -40,7 +40,7 @@ test('Sloop: no buy button and a clear amount when Beli is short', () => {
   register(game, 'u1', '1');
   setup(game, 'u1', { beli: 100 });
   say(game, 'u1', '!island');
-  const screen = text([pick(game, 'u1', 'npc:boat')]);
-  assert.match(screen, /need \$200 more/);
+  const screen = text([pick(game, 'u1', 'npc:boat'), pick(game, 'u1', 'npc:boat:browse')]);
+  assert.match(screen, /need \$200 more/i);
   assert.ok(!game.state.players.u1.menu.options.some((o) => o.key === 'shop:sloop'), 'no buy button you cannot afford');
 });

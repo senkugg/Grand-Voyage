@@ -35,18 +35,18 @@ test('map: only charted islands are named; uncharted waters stay hidden at the s
 test('map: buying the Dinghy charts Crossroads Hub only; sailing there reveals the next ring (discovery)', () => {
   const { game, clock } = makeGame();
   register(game, 'u1', '2');
-  say(game, 'u1', '!island'); pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'shop:dinghy');
+  say(game, 'u1', '!island'); pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'npc:boat:browse'); pick(game, 'u1', 'shop:dinghy');
   assert.ok(game.state.players.u1.discovered.includes('middle_town'));
   assert.ok(!game.state.players.u1.discovered.includes('jungle'), 'the starter neighbour stays uncharted until you reach the hub');
   assert.ok(!game.state.players.u1.discovered.includes('fountain_city'), 'far waters stay uncharted');
-  say(game, 'u1', '!island'); pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'travel');
+  say(game, 'u1', '!island'); pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'npc:boat:browse'); pick(game, 'u1', 'travel');
   pick(game, 'u1', 'go:middle_town');
   clock.now += 4 * 60 * 1000;
   game.tick();
   const p = game.state.players.u1;
   assert.equal(p.location, 'middle_town');
   assert.ok(p.discovered.includes('jungle'), 'neighbours of the arrival island are charted');
-  pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'travel');
+  pick(game, 'u1', 'npc:boat'); pick(game, 'u1', 'npc:boat:browse'); pick(game, 'u1', 'travel');
   setup(game, 'u1', { level: 10 });   // Verdant Reach is for Lv 10+
   pick(game, 'u1', 'go:jungle');
   clock.now += 4 * 60 * 1000;
