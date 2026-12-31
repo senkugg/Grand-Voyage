@@ -18,6 +18,7 @@ export function createPlayer({ id, name, faction, now }) {
     stats: { melee: 1, defense: 1, sword: 0 },   // Gun and Blox Fruit rows are not in Phase 1
     owned: { cutlass: false, dinghy: false, sloop: false },
     mastery: { sword: 0 },
+    grind: null,              // { questId, island, startedAt, endsAt, left, perKill } while grinding
     expBoostUntil: 0,         // ms timestamp; EXP is doubled while now < this
     boostWindow: -1,          // which stock window the purchase count belongs to
     boostBought: 0,

@@ -77,7 +77,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const q = QUESTS[p.quest.id];
     if (!q || q.isBoss || q.island !== p.location) return null;
     const left = q.count - p.quest.progress;
-    return left > 1 ? { key: 'hunt:all', label: `Hunt all (${left} left)` } : null;
+    return left > 1 ? { key: 'hunt:all', label: `Grind all (${left} left)` } : null;
   }
 
   function withMenu(p, kind, header, options) {
@@ -454,9 +454,64 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return [`🗡️ Sword mastery ${next}/${RULES.SWORD_MASTERY_CAP}: +${bonus} Sword, added automatically.`];
   }
 
+  // ---------- Grind (Hunt all): one tap starts it; it runs on its own for the island's time. ----------
+  function grindMinutes(islandId) {
+    return RULES.GRIND_MINUTES_BY_ISLAND[islandId] ?? RULES.GRIND_MINUTES_DEFAULT;
+  }
+
+  function grindStatus(p, now) {
+    const g = p.grind;
+    const mins = Math.max(1, Math.ceil((g.endsAt - now) / MIN));
+    return `⚔️ Grinding ${QUESTS[g.questId].enemyName} on ${islandName(g.island)}: ${g.left} left, about ${mins} min.`;
+  }
+
+  function startGrind(p, now) {
+    if (p.grind) return { ok: false, lines: [grindStatus(p, now)], grinding: true };
+    const q = p.quest ? QUESTS[p.quest.id] : null;
+    if (!q) return { ok: false, lines: ['You have no active contract, so there is nothing to grind yet. Speak with the Quest Giver here first.'] };
+    if (q.isBoss) return { ok: false, lines: [`${q.name} is a boss contract. Use the Fight button on its island.`] };
+    if (q.island !== p.location) return { ok: false, lines: [`Your contract is on ${islandName(q.island)}. Sail there to grind.`] };
+    const enemy = ENEMIES[q.enemyId];
+    if (p.level + RULES.COMBAT_WIN_MARGIN < enemy.level) {
+      return { ok: false, lines: [`💀 Defeated by ${enemy.name} (Lv ${enemy.level}). You retreat to ${ISLANDS[p.location].name}. No reward.`] };
+    }
+    const left = q.count - p.quest.progress;
+    const total = grindMinutes(p.location) * MIN;
+    p.grind = { questId: q.id, island: p.location, startedAt: now, endsAt: now + total, left, perKill: total / left };
+    return {
+      ok: true,
+      lines: [
+        `⚔️ You start grinding ${q.enemyName} on ${islandName(p.location)}.`,
+        `${left} to clear, about ${Math.ceil(total / MIN)} min. It runs on its own: check back, or stop early and keep what you have won.`,
+      ],
+    };
+  }
+
+  // Ends the grind: pays every kill finished by now (all of them when it completed, or the ones so far when stopped).
+  function settleGrind(p, now, { stop }) {
+    const g = p.grind;
+    if (!g) return [];
+    p.grind = null;
+    const enemy = ENEMIES[QUESTS[g.questId].enemyId];
+    const done = stop ? Math.min(g.left, Math.floor((now - g.startedAt) / g.perKill)) : g.left;
+    const lines = [];
+    let kills = 0;
+    for (let i = 0; i < done && p.quest && p.quest.id === g.questId; i++) {
+      lines.push(...resolveKill(p, enemy));
+      kills += 1;
+    }
+    if (stop) {
+      lines.unshift(kills ? `🛑 Grind stopped after ${kills} kill${kills === 1 ? '' : 's'}.` : '🛑 Grind stopped before the first kill. No reward.');
+    } else {
+      lines.unshift(`✅ Grind finished: ${kills} defeated.`);
+    }
+    return lines;
+  }
+
   // Hunting is tied to the active contract on this island (NPC-driven flow). One fight per call.
   // No contract means no fight and no reward: the player must accept a contract from the Quest Giver first.
   function hunt(p) {
+    if (p.grind) return { ok: false, lines: ['You are grinding right now. Check or stop the grind first.'] };
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (!q) return { ok: false, lines: ['You have no active contract, so there is nothing to hunt yet. Speak with the Quest Giver here first.'] };
     if (q.isBoss) return { ok: false, lines: [`${q.name} is a boss contract. Use the Fight button on its island.`] };
@@ -843,7 +898,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         break;
       }
       case 'hunt': {
-        const all = arg === 'all' && huntAllOption(p);
+        if (arg === 'all' && huntAllOption(p)) {
+          const g = startGrind(p, now);
+          out.push(g.lines.join('\n'));
+          out.push(g.ok ? withMenu(p, 'grind', grindStatus(p, now), [{ key: 'grind:check', label: 'Check grind' }, { key: 'grind:stop', label: 'Stop grind' }]) : huntFollowUp(p));
+          break;
+        }
+        if (p.grind) { out.push(grindStatus(p, now)); break; }
+        const all = false;
         const rounds = all ? QUESTS[p.quest.id].count - p.quest.progress : 1;
         const logs = [];
         let r = { ok: false, lines: [] };
@@ -855,6 +917,13 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         out.push(logs.join('\n'));
         if (r.ok) out.push(huntFollowUp(p));
         else if (!p.quest) out.push(questGiverMenu(p));
+        break;
+      }
+      case 'grind': {
+        if (!p.grind) { out.push(huntFollowUp(p)); break; }
+        if (arg === 'stop') { out.push(settleGrind(p, now, { stop: true }).join('\n')); out.push(huntFollowUp(p)); break; }
+        if (now >= p.grind.endsAt) { out.push(settleGrind(p, now, { stop: false }).join('\n')); out.push(huntFollowUp(p)); break; }
+        out.push(withMenu(p, 'grind', grindStatus(p, now), [{ key: 'grind:check', label: 'Check grind' }, { key: 'grind:stop', label: 'Stop grind' }]));
         break;
       }
       case 'boss': out.push(challengeBoss(p, arg, now)); break;
@@ -999,6 +1068,10 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     for (const p of Object.values(state.players)) {
       const n = resolveTravel(p, now);
       if (n) out.push(dm(p.id, `🏝️ You arrived at ${islandName(n.arrivedAt)}.\n\n${islandMenu(p)}`, { image: `islands/${p.location}` }));
+      if (p.grind && now >= p.grind.endsAt) {
+        const lines = settleGrind(p, now, { stop: false });
+        out.push(dm(p.id, `${lines.join('\n')}\n\n${huntFollowUp(p)}`));
+      }
     }
     return out;
   }
