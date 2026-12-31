@@ -1,6 +1,8 @@
 // Game core: command routing, menus and rules. Platform-neutral: input is a normalised message,
 // output is a list of outbound messages. No WhatsApp code lives here.
 import { ISLANDS, MAP_ORDER, STARTER_BY_FACTION } from './content/islands.js';
+import { FRUITS, FRUIT_IDS, MOVE_KEYS } from './content/fruits.js';
+import { equippedFruit, fruitMastery, unlockedMoves, buyFruit, useMove } from './engine/fruit.js';
 import { QUESTS, BOSSES, ENEMIES, ENEMIES_ON } from './content/quests.js';
 import { RULES } from './content/rules.js';
 import { addExp, expToNextLevel } from './engine/levels.js';
@@ -80,6 +82,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     return left > 1 ? { key: 'hunt:all', label: `Grind all (${left} left)` } : null;
   }
 
+  // Fruit moves usable in a contract fight on this island (turn-based). Boss fights do not use moves yet.
+  function fruitMoveOpts(p) {
+    if (!p.quest || p.grind) return [];
+    const q = QUESTS[p.quest.id];
+    if (!q || q.isBoss || q.island !== p.location) return [];
+    return unlockedMoves(p).map((m) => ({ key: `fruit:use:${m.key}`, label: `${m.key} ${m.name}` }));
+  }
+
   function withMenu(p, kind, header, options) {
     p.menu = { kind, options, header };
     menuPlayers.add(p.id);
@@ -124,10 +134,38 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const opts = [];
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (q && q.island === p.location && !q.isBoss) { opts.push({ key: 'hunt:1', label: `Hunt again (${p.quest.progress}/${q.count})` }); const all = huntAllOption(p); if (all) opts.push(all); }
+    opts.push(...fruitMoveOpts(p));
     const giver = questGiverOf(ISLANDS[p.location]);
     if (giver) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
     opts.push({ key: 'back', label: 'Back to island' });
     return withMenu(p, 'hunt', 'What next, captain?', opts);
+  }
+
+  // One turn of a contract fight with a fruit move. The move's bonus counts toward the win.
+  function fruitUse(p, key, now) {
+    if (p.grind) return [grindStatus(p, now)];
+    const q = p.quest ? QUESTS[p.quest.id] : null;
+    if (!q || q.isBoss || q.island !== p.location) return ['Fruit moves are used in a contract fight on this island.'];
+    const u = useMove(p, key);
+    if (!u.ok) return [u.reason];
+    const r = hunt(p, u.move.bonus);
+    const head = `✨ ${u.move.name} (${u.fruit.name}) · mastery ${u.mastery}/${RULES.FRUIT_MASTERY_CAP}`;
+    return [[head, ...r.lines].join('\n'), p.quest ? huntFollowUp(p) : questGiverMenu(p)];
+  }
+
+  // !fruit: the eaten fruit, its mastery and its moves. Moves are used in a contract fight.
+  function fruitStatus(p) {
+    const f = equippedFruit(p);
+    const opts = [...fruitMoveOpts(p), { key: 'back', label: 'My island' }];
+    if (!f) {
+      return withMenu(p, 'fruit', '🍈 *fruit*\nYou have not eaten a fruit yet. Visit a Fruit Dealer on Rustwater Cove or Bastion Quay.', opts);
+    }
+    const m = fruitMastery(p, f.id);
+    const lines = MOVE_KEYS.map((k) => {
+      const mv = f.moves[k];
+      return m >= mv.unlock ? `▸ *${k}* ${mv.name} — ready` : `🔒 *${k}* ${mv.name} — at mastery ${mv.unlock}`;
+    });
+    return withMenu(p, 'fruit', `🍈 *${f.name}*\nMastery ${m}/${RULES.FRUIT_MASTERY_CAP}\n\n${lines.join('\n')}\n\n_Moves are used in a contract fight._`, opts);
   }
 
   function islandMenu(p) {
@@ -142,6 +180,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     }
     if (isl.services.includes('sword')) opts.push({ key: 'npc:sword', label: 'Sword Dealer' });
     if (isl.services.includes('dinghy')) opts.push({ key: 'npc:boat', label: 'Boat Dealer' });
+    if (isl.services.includes('fruit')) opts.push({ key: 'npc:fruit', label: 'Fruit Dealer' });
     // Island bosses (Phase 1 §D.4) can be confronted on their island; quest bosses are also named in their contract.
     for (const b of Object.values(BOSSES)) {
       if (b.island === isl.id && !b.gate) {
@@ -161,6 +200,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (questGiverOf(isl)) here.push(questGiverOf(isl));
     if (isl.services.includes('sword')) here.push('Sword Dealer');
     if (isl.services.includes('dinghy')) here.push('Boat Dealer');
+    if (isl.services.includes('fruit')) here.push('Fruit Dealer');
     let header = `📍 *${isl.name}* · Lv ${isl.band[0]}–${isl.band[1]}` + (isl.blurb ? `\n_${isl.blurb}_` : '')
       + (here.length ? `\n\n👥 *People here*\n${here.map((h) => `• ${h}`).join('\n')}` : '');
     const contract = p.quest && QUESTS[p.quest.id].island === isl.id ? `\n🎯 ${QUESTS[p.quest.id].name}: ${QUESTS[p.quest.id].isBoss ? 'defeat ' + QUESTS[p.quest.id].enemyName : `${p.quest.progress}/${QUESTS[p.quest.id].count} ${QUESTS[p.quest.id].enemyName}`}` : '';
@@ -269,6 +309,29 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         }
       }
       opts.push({ key: 'npc:sword', label: 'Back to Sword Dealer' });
+      opts.push({ key: 'back', label: 'Back to island' });
+      return withMenu(p, 'npc', body, opts);
+    }
+    if (kind === 'fruit') {
+      if (!isl.services.includes('fruit')) return 'There is no Fruit Dealer here.';
+      const head = '🍈 *Fruit Dealer*';
+      if (view !== 'browse') {
+        return withMenu(p, 'npc', `${head}\n_"Something unusual for a captain? Take a look."_`, [
+          { key: 'npc:fruit:browse', label: 'Browse fruits' },
+          { key: 'back', label: 'Back to island' },
+        ]);
+      }
+      const opts = [];
+      const eaten = equippedFruit(p);
+      let body = `${head}\n_"One fruit at a time. Eating a new one lets go of the old."_\n\n*Fruits*\nYou eat: ${eaten ? eaten.name : 'nothing yet'}`;
+      for (const id of FRUIT_IDS) {
+        const f = FRUITS[id];
+        if (p.fruit === id) { body += `\n\n*${f.name}* — you eat it. Mastery ${fruitMastery(p, id)}/${RULES.FRUIT_MASTERY_CAP}`; continue; }
+        const short = Math.max(0, f.price - p.beli);
+        body += `\n\n*${f.name}* — $${f.price}` + (short ? ` Need $${short} more.` : ' You can afford it.');
+        if (!short) opts.push({ key: `shop:fruit:${id}`, label: `Eat ${f.name} $${f.price}` });
+      }
+      opts.push({ key: 'npc:fruit', label: 'Back to Fruit Dealer' });
       opts.push({ key: 'back', label: 'Back to island' });
       return withMenu(p, 'npc', body, opts);
     }
@@ -512,14 +575,14 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
 
   // Hunting is tied to the active contract on this island (NPC-driven flow). One fight per call.
   // No contract means no fight and no reward: the player must accept a contract from the Quest Giver first.
-  function hunt(p) {
+  function hunt(p, bonus = 0) {
     if (p.grind) return { ok: false, lines: ['You are grinding right now. Check or stop the grind first.'] };
     const q = p.quest ? QUESTS[p.quest.id] : null;
     if (!q) return { ok: false, lines: ['You have no active contract, so there is nothing to hunt yet. Speak with the Quest Giver here first.'] };
     if (q.isBoss) return { ok: false, lines: [`${q.name} is a boss contract. Use the Fight button on its island.`] };
     if (q.island !== p.location) return { ok: false, lines: [`Your contract is on ${islandName(q.island)}. Sail there to hunt.`] };
     const enemy = ENEMIES[q.enemyId];
-    if (p.level + RULES.COMBAT_WIN_MARGIN < enemy.level) {
+    if (p.level + RULES.COMBAT_WIN_MARGIN + bonus < enemy.level) {
       return { ok: false, lines: [`💀 Defeated by ${enemy.name} (Lv ${enemy.level}). You retreat to ${ISLANDS[p.location].name}. No reward.`] };
     }
     return { ok: true, lines: resolveKill(p, enemy) };
@@ -531,6 +594,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     const opts = [];
     if (q.isBoss) opts.push({ key: `boss:${q.enemyId}`, label: `Fight ${q.enemyName}` });
     else if (q.island === p.location) { opts.push({ key: 'hunt:1', label: `Hunt (${p.quest.progress}/${q.count})` }); const all = huntAllOption(p); if (all) opts.push(all); }
+    opts.push(...fruitMoveOpts(p));
     if (questGiverOf(ISLANDS[p.location])) opts.push({ key: 'npc:quest', label: 'Quest Giver' });
     opts.push({ key: 'back', label: 'My island' });
     return opts;
@@ -742,6 +806,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
     if (giver) people.push(`• ${giver} — contracts to hunt for`);
     if (isl.services.includes('sword')) people.push('• Sword Dealer — blades and weapons');
     if (isl.services.includes('dinghy')) people.push('• Boat Dealer — your Dinghy and sailing');
+    if (isl.services.includes('fruit')) people.push('• Fruit Dealer — fruits, one at a time');
     switch (i) {
       case 0: return `⚓ Welcome to the First Sea, ${p.name}!\nThis is where your voyage begins. Take the tour one step at a time.`;
       case 1: return `${fi.icon} ${fi.line}`;
@@ -862,6 +927,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
       '⚔️ !quest — your contract · !hunt — fight for it',
       '👤 !profile — your captain card · !stats — stat points',
       '🔁 !respec — reset your stats for a Beli fee',
+      '🍈 !fruit — your fruit and its moves',
       '⛵ !map — charted waters · !travel — sail · !compass — next island',
       '🎓 !tutorial — replay the guided tour',
     ].join('\n');
@@ -950,6 +1016,13 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
             out.push(`✅ EXP boost bought: ×${RULES.EXP_BOOST_MULTIPLIER} EXP, ${minutes} min for $${opt.price}. ${total} min left in total.`);
             out.push(npcMenu(p, 'sword', 'browse'));
           }
+        } else if (arg === 'fruit') {
+          if (!isl.services.includes('fruit')) out.push('No Fruit Dealer here.');
+          else {
+            const r = buyFruit(p, extra);
+            if (!r.ok) out.push(r.reason);
+            else { p.tutorial.shopped = true; out.push(`✅ You ate the ${r.fruit.name}. Its moves unlock as your mastery grows.`); out.push(npcMenu(p, 'fruit', 'browse')); }
+          }
         } else if (arg === 'sloop') {
           const price = RULES.SLOOP_PRICE[p.faction];
           if (!isl.services.includes('dinghy')) out.push('No Boat Dealer here.');
@@ -969,6 +1042,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
           }
         }
         break;
+      case 'fruit': if (arg === 'use') out.push(...fruitUse(p, extra, now)); break;
       case 'explore':
         if (!isl.discoveries.includes(arg)) out.push('Nothing to explore here.');
         else if (p.discoveries.includes(arg)) out.push('Already explored.');
@@ -1138,6 +1212,7 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         if (!r.ok) return [dm(p.id, p.quest ? r.lines.join('\n') : 'You have no active contract yet. Accept one from the Quest Giver first.\n\n' + questGiverMenu(p))];
         return [dm(p.id, r.lines.join('\n') + '\n\n' + huntFollowUp(p))];
       }
+      case '!fruit': return [dm(p.id, fruitStatus(p))];
       case '!stats': return [dm(p.id, statsMenu(p))];
       case '!respec': return [dm(p.id, respec(p, arg.trim().toLowerCase() === 'confirm'))];
       case '!spend': {

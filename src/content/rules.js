@@ -29,6 +29,9 @@ export const RULES = {
   // Research: Phase 3 §5–6 — Sword mastery: per-weapon counter, cap 600, pays automatic bonus Sword points.
   // The per-kill gain and the points-per-bonus rate are PLACEHOLDERS chosen for this build (owner to confirm).
   SWORD_MASTERY_CAP: 600,
+  // Phase 4 core (placeholders, owner to tune): fruit mastery per move use, cap per fruit.
+  FRUIT_MASTERY_CAP: 600,
+  FRUIT_MASTERY_PER_USE: 1,
   SWORD_MASTERY_PER_KILL: 1,
   SWORD_MASTERY_PER_BONUS_POINT: 50,
   // Research: Phase 3 §6 — resets return allocated points to the pool. The research's costs (fragments, Robux, codes) do not exist here.

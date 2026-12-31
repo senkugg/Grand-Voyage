@@ -9,14 +9,14 @@ export const ISLANDS = {
   pirate_start: {
     id: 'pirate_start', name: 'Rustwater Cove', kind: 'starter', faction: 'pirate',
     band: [0, 10], sea: SEA_1, bossId: null,
-    services: ['sword', 'dinghy'], quests: ['pirate_bandits'], discoveries: [],
+    services: ['sword', 'dinghy', 'fruit'], quests: ['pirate_bandits'], discoveries: [],
     blurb: 'A rough harbour where new pirates find their first work.',
     note: 'Pirate starter. Safe zone (PvP disabled — PvP itself is Phase 15).',
   },
   marine_start: {
     id: 'marine_start', name: 'Bastion Quay', kind: 'starter', faction: 'marine',
     band: [0, 10], sea: SEA_1, bossId: null,
-    services: ['sword', 'dinghy'], quests: ['marine_trainees'], discoveries: ['quay_supply_crate'],
+    services: ['sword', 'dinghy', 'fruit'], quests: ['marine_trainees'], discoveries: ['quay_supply_crate'],
     blurb: 'A fortified quay where Marine recruits take their first orders. Safe for new recruits.',
     note: 'Marine starter. Safe zone. Chest count in research is unverified (⚠️ S26); one crate modelled.',
   },
