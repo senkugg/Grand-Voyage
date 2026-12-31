@@ -17,7 +17,8 @@ test('the Sword Dealer offers boosts, and only the ones the captain can afford',
   const { game, clock } = captainAtSwordDealer();
   const p = game.state.players.u1;
   p.beli = 400;
-  const out = text([pick(game, 'u1', 'npc:sword')]);
+  pick(game, 'u1', 'npc:sword');
+  const out = text([pick(game, 'u1', 'npc:sword:browse')]);
   assert.match(out, /EXP Boost/);
   const keys = p.menu.options.map((o) => o.key);
   assert.ok(keys.includes('shop:boost:30'));
@@ -28,7 +29,7 @@ test('buying a boost charges the time price and sets the boost', () => {
   const { game, clock } = captainAtSwordDealer();
   const p = game.state.players.u1;
   p.beli = 5000;
-  pick(game, 'u1', 'npc:sword');
+  pick(game, 'u1', 'npc:sword'); pick(game, 'u1', 'npc:sword:browse');
   const before = clock.now;
   const out = text([pick(game, 'u1', 'shop:boost:60')]);
   assert.match(out, /EXP boost bought/);
@@ -40,7 +41,7 @@ test('buying while a boost is active adds the minutes (duration stacks)', () => 
   const { game, clock } = captainAtSwordDealer();
   const p = game.state.players.u1;
   p.beli = 5000;
-  pick(game, 'u1', 'npc:sword');
+  pick(game, 'u1', 'npc:sword'); pick(game, 'u1', 'npc:sword:browse');
   pick(game, 'u1', 'shop:boost:30');
   const until = p.expBoostUntil;
   pick(game, 'u1', 'shop:boost:30');
@@ -76,7 +77,7 @@ test('no boost button without enough Beli, and nothing is charged', () => {
   const { game } = captainAtSwordDealer();
   const p = game.state.players.u1;
   p.beli = 10;
-  pick(game, 'u1', 'npc:sword');
+  pick(game, 'u1', 'npc:sword'); pick(game, 'u1', 'npc:sword:browse');
   assert.ok(!p.menu.options.some((o) => o.key.startsWith('shop:boost')));
   assert.equal(p.expBoostUntil, 0);
   assert.equal(p.beli, 10);
@@ -86,7 +87,7 @@ test('each captain can buy 2 boosts per window; the third is sold out until rest
   const { game, clock } = captainAtSwordDealer();
   const p = game.state.players.u1;
   p.beli = 50000;
-  pick(game, 'u1', 'npc:sword');
+  pick(game, 'u1', 'npc:sword'); pick(game, 'u1', 'npc:sword:browse');
   pick(game, 'u1', 'shop:boost:30');
   const second = text([pick(game, 'u1', 'shop:boost:30')]);
   // The second purchase re-shows the Sword Dealer, now sold out for this window.
@@ -96,7 +97,7 @@ test('each captain can buy 2 boosts per window; the third is sold out until rest
   // Once the window restarts, stock comes back.
   clock.now += 6 * 60 * MIN + MIN;
   say(game, 'u1', '!island');
-  pick(game, 'u1', 'npc:sword');
+  pick(game, 'u1', 'npc:sword'); pick(game, 'u1', 'npc:sword:browse');
   assert.ok(p.menu.options.some((o) => o.key === 'shop:boost:30'));
   assert.equal(p.beli, beli);
 });
