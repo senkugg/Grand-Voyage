@@ -1,27 +1,76 @@
-# Phase 4 — Design proposals for approval
+# Phase 4 — Design proposals (revision 2)
 
-**Status: PROPOSED. Nothing here is a permanent game rule until the owner approves it.**
-**PR #34 stays open and unmerged.**
+**Status: PROPOSED. NOT APPROVED FOR IMPLEMENTATION.** Nothing here changes game behaviour.
+**PR #34 stays open and unmerged. Gacha stays locked (`GACHA.APPROVED = false`).**
 
-Specification: `docs/research/PHASE4_ABILITY_FRUIT_REFERENCE.md` (§n).
+Specification: `docs/research/PHASE4_ABILITY_FRUIT_REFERENCE.md` (cited as §n).
 Audit: `docs/research/PHASE4_IMPLEMENTATION_AUDIT.md`.
 
-Each section below is marked:
-- **FULLY SPECIFIED** — taken directly from the research; implemented or ready to implement.
-- **PROPOSED** — our design values; needs approval.
-- **DEFERRED** — depends on another phase or on a rule the research does not define.
-
-Currency note: the research gives Beli figures. Our game uses dollars ($). Prices and the gacha price are shown in $ below. See §8 for the scale issue.
+Labels used below:
+- **[R] Research** — supported directly by the Phase 4 research.
+- **[G] Grand Seas proposal** — our original design choice, not in the research.
+- **[U] Unresolved** — the research does not decide it and the owner must.
+- **[C] Conflict / dependency** — touches Phase 1–3 or a later phase.
 
 ---
 
-## 1. Roster — 42 original fruits (PROPOSED)
+## 0. Currency — one scale, displayed as $
 
-Structure follows the research: **22 Natural, 11 Elemental, 9 Beast**. Rarity counts: **Common 7, Uncommon 6, Rare 4, Legendary 11, Mythical 14** (FULLY SPECIFIED, §2/§5). Rarity is independent of type (§2). No Beast fruit is Common or Rare (§3, FULLY SPECIFIED).
+**Finding:** the game has one money field, `p.beli`. Every price in the game is in that field and is shown with a `$` sign (about 50 display strings in `src/game.js`). Player-facing text says `$`, and only `!respec` and a few docs say "Beli". The research uses `$` for Phase 1 and "Beli" for Phase 4. **So the game's money is Beli-scale money displayed with a `$` symbol.** It is not a separate currency.
 
-Names, identities, moves and values below are original. No Blox Fruits names or artwork are used.
+### 0.1 Why the start balance is $100
+[R] Phase 1 research, "Starter facts": "Lv 1, $100, Health 100, Energy 100." The code (`START_BELI: 100`) copies this. It is not our choice.
 
-**Mastery thresholds (PROPOSED):** Z is always 1. X, C, V and F are set by rarity. Final move (V) is at most 300, inside the research's "typically 300–400" range (§6) and the Phase 3 cap of 600.
+### 0.2 Why the Cutlass costs $1,000
+[R] Phase 1 research, "Starter facts": "Sword Dealer: Katana / Cutlass, $1,000 each." The code (`CUTLASS_PRICE: 1000`) copies this. Sloop $300 pirate / $150 marine, and Dinghy free, are also copied from Phase 1 sources.
+
+### 0.3 How money is earned now
+| Source | Amount | Where |
+|---|---|---|
+| Contract (quest) reward | 350 to 8,000 Beli each, one time per contract | `src/content/quests.js` (38 rows, matches the Phase 1 research per its audit) |
+| Kill | $40 per kill (`KILL_BELI`) | `src/content/rules.js` |
+| Boss kill | $40 per kill, same rule (`challengeBoss`) | `src/game.js` |
+| Free Dinghy | $0 (free) | Phase 1 |
+
+**Computed from the code (`quests.js`):**
+- All 38 First Sea contracts together pay **$307,200** once each.
+- Contracts with level ≤ 30: $7,700. ≤ 50: **$11,200**. ≤ 100: **$38,200**. ≤ 150: $76,200. ≤ 300: $138,950.
+- Money from kills is additional, at $40 each. It is small compared with contract rewards.
+- Nothing is paid per day or per hour. Money comes only from play.
+
+### 0.4 Can the research Gacha formula work with this economy?
+Gacha price: `25,000 + 150 × (level − 1)`.
+
+| Level | Gacha price | Total contract money up to that level | Price ÷ money |
+|---|---|---|---|
+| 50 | **$32,350** | $11,200 | 2.9× |
+| 100 | $39,850 | $38,200 | 1.0× |
+| 150 | $47,350 | $76,200 | 0.6× |
+
+**Answer:** the formula works mechanically. But at Level 50 one spin costs about 3× everything a captain has earned from contracts up to that level. The economy only pays for spins from about Level 100 onward, and only if the captain spends nothing else.
+
+The research's fruit prices are much higher still (§4, §5). The cheapest Mythical fruit costs 2,500,000 in research bands. All 38 First Sea contracts together pay $307,200, about **one-eighth** of that. The research's economy assumes income that does not exist in our game yet (later seas, bosses at higher levels, raids, and trading, §4, §8, §9).
+
+**Recommendation (no economy change now):**
+1. **Keep the research prices and the research gacha formula exactly as they are** (see §1 and §3). Do not compress them. The owner asked for this, and it keeps the Phase 4 relationships intact.
+2. **Mark the fruit economy as blocked until income exists.** The Gacha, Dealer and trading become reachable only with the later-sea content that earns more. Document this, do not hide it.
+3. **Decide the display name separately:** show "Beli" or keep "$". This is cosmetic. The research uses Beli (§4, §8).
+4. **Decide the income design** when Second Sea is planned. Options: raise contract rewards in later seas, add a repeatable income source, or accept long saving. This is a **[U] unresolved** owner decision and has been left unchanged.
+
+---
+
+## 1. Roster — 42 original fruits, research prices
+
+**[R] Structure:** 22 Natural, 11 Elemental, 9 Beast. Rarity: Common 7, Uncommon 6, Rare 4, Legendary 11, Mythical 14. Rarity is independent of type. No Beast fruit is Common or Rare (§2, §3, §5).
+
+**[R] Price bands (Beli, §5, IND source S100):** Uncommon 250k–600k · Rare 650k–960k · Legendary 1.0M–2.4M · Mythical 2.5M–15M.
+**[R] Dealer price range (§4):** cheapest 5,000 (Rocket) to highest 15,000,000 (Dragon). This is the only research figure for the Common band.
+**[G] Common band:** the research gives no Common band. We propose **5,000–25,000**, from the 5,000 floor in §4 up to 25,000. Owner decides. [U]
+
+**[R] Relationship:** rarity tracks price, but power is loosely coupled to rarity (§5). Our roster keeps the price bands, and identity and power are chosen separately.
+**[R] Highest-price fruit is a Beast** (Dragon, 15M, §4). We keep the highest price (15,000,000) on a Mythical Beast, Wyrm Sovereign.
+
+**[G] Mastery thresholds (proposed, unchanged from revision 1):** Z is always 1. X, C, V and F depend on rarity:
 
 | Rarity | X | C | V | F (where present) |
 |---|---|---|---|---|
@@ -31,142 +80,140 @@ Names, identities, moves and values below are original. No Blox Fruits names or 
 | Legendary | 60 | 120 | 220 | 180 |
 | Mythical | 75 | 150 | 300 | 200 |
 
-**Prices ($, PROPOSED).** Bands: Common 500–1,500 · Uncommon 2,000–5,000 · Rare 6,000–9,000 · Legendary 10,000–24,000 · Mythical 25,000–150,000. The research gives bands for Uncommon and up in Beli (§5) but no Common band, so the Common band is ours.
+[R] Final moves typically 300–400 (§6). Our V caps at 300, inside the cap of 600 (Phase 3). [G] Our per-fruit thresholds, [U] owner approval.
 
 ### Natural (22)
 
-| # | Name | Rarity | $ | Identity | Z | X | C | V |
+| # | Name | Rarity | Price | Identity | Z | X | C | V |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Mossgrip | Common | 500 | Grows and binds with vines | Vine Lash | Root Snare | Thorn Bloom | Canopy Grip |
-| 2 | Cobble Coat | Common | 700 | Hard stone skin | Pebble Toss | Hard Skin | Quarry Slam | Stone Mantle |
-| 3 | Feathersnap | Common | 900 | Quick wing gusts | Wing Flick | Gust Snap | Feather Rain | Storm Plume |
-| 4 | Candlewick | Common | 1,100 | Wax and flame trails | Wick Flare | Wax Trail | Ember Drip | Candle Crown |
-| 5 | Brinecoil | Common | 1,300 | Salt water whip | Salt Whip | Brine Coil | Undertow | Riptide Ring |
-| 8 | Shackling Thread | Uncommon | 2,000 | Sticky silk traps | Thread Snare | Web Bind | Loom Pull | Silk Cocoon |
-| 9 | Mirrorpane | Uncommon | 3,000 | Reflective glass shards | Glint Shard | Reflect Pane | Prism Lance | Hall of Mirrors |
-| 10 | Quill Storm | Uncommon | 4,000 | Barbed quills | Quill Toss | Quill Fan | Barb Rain | Spine Crown |
-| 14 | Windtether | Rare | 6,000 | Pulls and anchors with wind | Tether Gust | Pull Line | Sky Anchor | Tether Flight |
-| 15 | Nightmoth | Rare | 7,000 | Dusk dust and lures | Moth Dust | Veil Drift | Lure Light | Dusk Swarm |
-| 16 | Bellrope | Rare | 8,000 | Rope and bell sound | Rope Snap | Bell Toll | Chain Dance | Bell Tower |
-| 18 | Ironbark | Legendary | 10,000 | Living wood armour | Bark Smash | Iron Root | Forest Bulwark | Heartwood |
-| 19 | Crystalroot | Legendary | 12,000 | Crystal roots and shards | Shard Spike | Crystal Ward | Prism Rain | Geode Heart |
-| 20 | Monsoonwake | Legendary | 14,000 | Flood and rush | Wake Lash | Monsoon Rush | Flood Coil | Monsoon Dome |
-| 21 | Starmantle | Legendary | 16,000 | Star dust cloak | Star Dust | Constellation Cape | Meteor Rain | Nova Mantle |
-| 22 | Goldtide | Legendary | 18,000 | Gold and treasure | Coin Toss | Treasure Wall | Hoard Pull | Midas Vault |
-| 23 | Ghostloom | Legendary | 20,000 | Phantom weaving | Ghost Hand | Phantom Wall | Loom Drift | Spectre Veil |
-| 29 | Voidbloom | Mythical | 25,000 | Void petals | Void Petal | Null Gaze | Hollow Bloom | Void Garden |
-| 30 | Chronoweave | Mythical | 40,000 | Time threads | Time Snag | Slow Thread | Rewind Loom | Clock Storm |
-| 31 | Bloodmarrow | Mythical | 55,000 | Drain and tithe | Marrow Bite | Crimson Drain | Blood Tithe | Marrow Form |
-| 32 | Sunder Clay | Mythical | 70,000 | Clay golem form | Clay Fist | Mud Trap | Kiln Breath | Golem Form |
-| 33 | Drift Anchor | Mythical | 85,000 | Deep sea anchor | Anchor Drop | Drift Chain | Sea Fog | Abyssal Hold |
+| 1 | Mossgrip | Common | 5,000 | Vines that bind | Vine Lash | Root Snare | Thorn Bloom | Canopy Grip |
+| 2 | Cobble Coat | Common | 8,000 | Stone skin | Pebble Toss | Hard Skin | Quarry Slam | Stone Mantle |
+| 3 | Feathersnap | Common | 10,000 | Quick gusts | Wing Flick | Gust Snap | Feather Rain | Storm Plume |
+| 4 | Candlewick | Common | 12,000 | Wax and flame trails | Wick Flare | Wax Trail | Ember Drip | Candle Crown |
+| 5 | Brinecoil | Common | 15,000 | Salt water whip | Salt Whip | Brine Coil | Undertow | Riptide Ring |
+| 8 | Shackling Thread | Uncommon | 250,000 | Sticky silk traps | Thread Snare | Web Bind | Loom Pull | Silk Cocoon |
+| 9 | Mirrorpane | Uncommon | 320,000 | Reflective glass shards | Glint Shard | Reflect Pane | Prism Lance | Hall of Mirrors |
+| 10 | Quill Storm | Uncommon | 400,000 | Barbed quills | Quill Toss | Quill Fan | Barb Rain | Spine Crown |
+| 14 | Windtether | Rare | 650,000 | Wind pulls and anchors | Tether Gust | Pull Line | Sky Anchor | Tether Flight |
+| 15 | Nightmoth | Rare | 720,000 | Dusk dust and lures | Moth Dust | Veil Drift | Lure Light | Dusk Swarm |
+| 16 | Bellrope | Rare | 800,000 | Rope and bell sound | Rope Snap | Bell Toll | Chain Dance | Bell Tower |
+| 18 | Ironbark | Legendary | 1,000,000 | Living wood armour | Bark Smash | Iron Root | Forest Bulwark | Heartwood |
+| 19 | Crystalroot | Legendary | 1,200,000 | Crystal roots and shards | Shard Spike | Crystal Ward | Prism Rain | Geode Heart |
+| 20 | Monsoonwake | Legendary | 1,400,000 | Flood and rush | Wake Lash | Monsoon Rush | Flood Coil | Monsoon Dome |
+| 21 | Starmantle | Legendary | 1,600,000 | Star dust cloak | Star Dust | Constellation Cape | Meteor Rain | Nova Mantle |
+| 22 | Goldtide | Legendary | 1,800,000 | Gold and treasure | Coin Toss | Treasure Wall | Hoard Pull | Midas Vault |
+| 23 | Ghostloom | Legendary | 2,000,000 | Phantom weaving | Ghost Hand | Phantom Wall | Loom Drift | Spectre Veil |
+| 29 | Voidbloom | Mythical | 2,500,000 | Void petals | Void Petal | Null Gaze | Hollow Bloom | Void Garden |
+| 30 | Chronoweave | Mythical | 4,000,000 | Time threads | Time Snag | Slow Thread | Rewind Loom | Clock Storm |
+| 31 | Bloodmarrow | Mythical | 5,500,000 | Drain and tithe | Marrow Bite | Crimson Drain | Blood Tithe | Marrow Form |
+| 32 | Sunder Clay | Mythical | 7,000,000 | Clay golem form | Clay Fist | Mud Trap | Kiln Breath | Golem Form |
+| 33 | Drift Anchor | Mythical | 8,500,000 | Deep sea anchor | Anchor Drop | Drift Chain | Sea Fog | Abyssal Hold |
 
 ### Elemental (11) — Elemental Reflex applies to these (§7)
 
-| # | Name | Rarity | $ | Identity | Z | X | C | V |
+| # | Name | Rarity | Price | Identity | Z | X | C | V |
 |---|---|---|---|---|---|---|---|---|
-| 6 | Ash Veil | Common | 1,000 | Ash and soot | Ash Puff | Cinder Veil | Soot Storm | Ashfall |
-| 7 | Frost Mint | Common | 1,400 | Cold and ice | Frost Dart | Ice Shelf | Hail Wall | Glacier Bloom |
-| 11 | Coral Tide | Uncommon | 2,500 | Reef and tide | Coral Jab | Reef Spray | Tidal Pulse | Coral Reef |
-| 12 | Glass Dune | Uncommon | 3,500 | Molten sand glass | Dune Sweep | Glass Shard | Dune Surge | Glass Storm |
-| 17 | Storm Coil | Rare | 9,000 | Lightning coil | Spark Hook | Coil Charge | Thunder Lance | Storm Crown |
-| 24 | Cindermelt | Legendary | 21,000 | Molten glaze | Glaze Spit | Lava Pool | Molten Rain | Eruption |
-| 25 | Eclipse Veil | Legendary | 22,000 | Shadow and night | Shadow Strike | Night Drop | Eclipse Field | Dark Crown |
-| 26 | Auroraflare | Legendary | 23,000 | Dawn light | Aurora Lance | Light Step | Dawn Burst | Solar Crown |
-| 27 | Thunderhowl | Legendary | 24,000 | Thunder and storm | Thunder Stomp | Bolt Dash | Storm Call | Tempest Form |
-| 34 | Plasmaflow | Mythical | 100,000 | Plasma energy | Plasma Jet | Flux Orb | Plasma Storm | Flow Core |
-| 35 | Pullwell Rift | Mythical | 120,000 | Gravity well | Rift Pull | Well Drag | Event Sink | Singularity |
+| 6 | Ash Veil | Common | 9,000 | Ash and soot | Ash Puff | Cinder Veil | Soot Storm | Ashfall |
+| 7 | Frost Mint | Common | 14,000 | Cold and ice | Frost Dart | Ice Shelf | Hail Wall | Glacier Bloom |
+| 11 | Coral Tide | Uncommon | 280,000 | Reef and tide | Coral Jab | Reef Spray | Tidal Pulse | Coral Reef |
+| 12 | Glass Dune | Uncommon | 450,000 | Molten sand glass | Dune Sweep | Glass Shard | Dune Surge | Glass Storm |
+| 17 | Storm Coil | Rare | 900,000 | Lightning coil | Spark Hook | Coil Charge | Thunder Lance | Storm Crown |
+| 24 | Cindermelt | Legendary | 2,100,000 | Molten glaze | Glaze Spit | Lava Pool | Molten Rain | Eruption |
+| 25 | Eclipse Veil | Legendary | 2,200,000 | Shadow and night | Shadow Strike | Night Drop | Eclipse Field | Dark Crown |
+| 26 | Auroraflare | Legendary | 2,300,000 | Dawn light | Aurora Lance | Light Step | Dawn Burst | Solar Crown |
+| 27 | Thunderhowl | Legendary | 2,400,000 | Thunder and storm | Thunder Stomp | Bolt Dash | Storm Call | Tempest Form |
+| 34 | Plasmaflow | Mythical | 10,000,000 | Plasma energy | Plasma Jet | Flux Orb | Plasma Storm | Flow Core |
+| 35 | Pullwell Rift | Mythical | 11,000,000 | Gravity well | Rift Pull | Well Drag | Event Sink | Singularity |
 
-### Beast (9) — transformations lock out swords, guns and fighting styles while active (§6, FULLY SPECIFIED)
+### Beast (9) — transformation locks out swords, guns and fighting styles (§6)
 
-| # | Name | Rarity | $ | Identity | Z | X | C | V (transform) |
+| # | Name | Rarity | Price | Identity | Z | X | C | V (transform) |
 |---|---|---|---|---|---|---|---|---|
-| 13 | Bramble Hound | Uncommon | 5,000 | Thorned hound | Thorn Bite | Hound Leap | Pack Howl | Hound Form |
-| 28 | Ember Serpent | Legendary | 23,500 | Fire serpent | Serpent Strike | Coil Dive | Ember Scales | Serpent Form |
-| 36 | Wyrm Sovereign | Mythical | 150,000 | Great wyrm | Wyrm Breath | Sky Coil | Scale Armour | Wyrm Form |
-| 37 | Thunderbird | Mythical | 135,000 | Storm bird | Talon Dive | Gale Wing | Thunder Feather | Storm Bird Form |
-| 38 | Stonebull | Mythical | 110,000 | Horned bull | Horn Charge | Tremor Hoof | Iron Hide | Bull Form |
-| 39 | Lamplynx | Mythical | 95,000 | Glowing lynx | Lynx Pounce | Lamp Eyes | Glow Stalk | Lynx Form |
-| 40 | Ravenmask | Mythical | 75,000 | Raven with a mask | Raven Peck | Mask Veil | Dark Flock | Raven Form |
-| 41 | Moonfox | Mythical | 60,000 | Moonlit fox | Fox Trick | Moon Trail | Mirror Tails | Moon Form |
-| 42 | Sealion Monarch | Mythical | 45,000 | Sea monarch | Tide Charge | Seal Flip | Krill Storm | Monarch Form |
+| 13 | Bramble Hound | Uncommon | 550,000 | Thorned hound | Thorn Bite | Hound Leap | Pack Howl | Hound Form |
+| 28 | Ember Serpent | Legendary | 2,350,000 | Fire serpent | Serpent Strike | Coil Dive | Ember Scales | Serpent Form |
+| 36 | Wyrm Sovereign | Mythical | 15,000,000 | Great wyrm | Wyrm Breath | Sky Coil | Scale Armour | Wyrm Form |
+| 37 | Thunderbird | Mythical | 13,000,000 | Storm bird | Talon Dive | Gale Wing | Thunder Feather | Storm Bird Form |
+| 38 | Stonebull | Mythical | 9,500,000 | Horned bull | Horn Charge | Tremor Hoof | Iron Hide | Bull Form |
+| 39 | Lamplynx | Mythical | 6,000,000 | Glowing lynx | Lynx Pounce | Lamp Eyes | Glow Stalk | Lynx Form |
+| 40 | Ravenmask | Mythical | 4,500,000 | Raven with a mask | Raven Peck | Mask Veil | Dark Flock | Raven Form |
+| 41 | Moonfox | Mythical | 3,500,000 | Moonlit fox | Fox Trick | Moon Trail | Mirror Tails | Moon Form |
+| 42 | Sealion Monarch | Mythical | 3,000,000 | Sea monarch | Tide Charge | Seal Flip | Krill Storm | Monarch Form |
 
-**Open:** the research gives no per-fruit values for the whole roster, so these values are ours. Each one needs approval before it becomes a rule.
+**Checks:** 42 fruits; 22 / 11 / 9 types; 7 / 6 / 4 / 11 / 14 rarities; every price sits inside its research band (Common is [G]). No Blox Fruit names are used. (Avoided words include Dragon, Leopard, Kitsune, Buddha, Magma, Light, Dark, Quake, Sand, Gravity.)
 
 ---
 
-## 2. Dealer stock — shared rotation (PROPOSED, method for review)
+## 2. Dealer — shared stock (proposal for review)
 
-**FULLY SPECIFIED (§4):** at least 3 fruits in stock; restock every 4 hours; identical on every server (= for every captain); instant equip on purchase.
+**[R] Research (§4):** at least 3 fruits in stock; restock every 4 hours; the same on every server; a purchase equips instantly. The advanced dealer in Third Sea has 7 fruits, a 2-hour restock, and a **higher chance of >1,000,000-Beli fruits** (§4).
 
-**Proposed method:**
-1. **Window:** `window = floor(unix_ms / 14,400,000)`. Windows start at 00:00, 04:00, 08:00 … UTC. Nigeria is UTC+1, so the stock changes at 01:00, 05:00, 09:00 … local time. **Decision for owner:** keep UTC or use Lagos time.
-2. **Seed:** a fixed hash of `window` (for example SHA-256 of `"dealer:" + window`, first 8 bytes as the seed). The same window gives the same stock for every captain and every restart, with no stored state needed.
-3. **Selection:** pick **3 distinct fruits** per window (the research minimum). Weight by rarity using the approved odds table in §3, so common fruits show up more often. Draw without replacement.
-4. **Prices:** the normal fruit price from §1. No discounts.
-5. **Advanced dealer (Third Sea, FULLY SPECIFIED §4):** 7 stock, 2-hour window. Not built in this stage.
+**[G] Restock times in WAT (Lagos, UTC+1).** Windows start at 00:00 UTC. Shown to players in WAT:
 
-**Dependency:** the dealer lives on starter islands only until Phase 2 and 3 seas exist.
+| Restock (WAT) | Restock (UTC) |
+|---|---|
+| 01:00 | 00:00 |
+| 05:00 | 04:00 |
+| 09:00 | 08:00 |
+| 13:00 | 12:00 |
+| 17:00 | 16:00 |
+| 21:00 | 20:00 |
+
+Every 4 hours, six times a day. The window is `floor(unix_ms / 14,400,000)`. The clock is UTC internally, and the display converts to WAT.
+
+**[G] Selection method:**
+1. Seed each window with a fixed hash of the window number, so every captain sees the same stock and a restart does not change it.
+2. Pick **3 distinct fruits** per window, drawn without replacement.
+3. Weight each draw by rarity, using the table in §3 (Common 45%, Uncommon 25%, Rare 14%, Legendary 10%, Mythical 6%). Within a rarity, each fruit is equally likely.
+
+**Consistency with research rarity relationships:**
+- [R] Rarity tracks price. The weights make common fruits most frequent and Mythical least frequent. This matches the rarity structure, and does not favour expensive fruits.
+- [R] The advanced dealer gives a *higher* chance of >1M fruits. That implies the regular dealer does **not** boost expensive fruits. Our table does not boost them, so it is consistent.
+- [U] The research gives no weights for the regular dealer. Using the gacha table is our choice. The owner decides.
+
+**[C] Dependency:** the dealer is on the two starter islands only. The advanced dealer waits for Third Sea.
 
 ---
 
 ## 3. Gacha — rules and odds
 
-### 3a. Mechanics — FULLY SPECIFIED (§4), implemented in this stage
+### 3a. Mechanics — [R] (§4), implemented and locked
+- Level 50 minimum. Price `25,000 + 150 × (level − 1)`: Level 50 = 32,350 (matches §4).
+- Cooldown 2 hours per captain. [R] shared across gacha NPCs in the research. In our game there is one gacha, so this reduces to one cooldown per captain.
+- Result: a physical fruit.
+- Result-before-animation: the roll happens first. The animation only displays it. The roll takes an injected random source.
+- **`GACHA.APPROVED = false`. Spinning is off.** It stays off until the roster and odds are approved.
 
-- **Level 50 minimum.**
-- **Price:** `25,000 + 150 × (level − 1)`. Check: level 50 = 25,000 + 150 × 49 = **32,350** ✓ (matches §4 and Phase 3).
-- **Cooldown:** 2 hours per captain (the research says shared across all gacha NPCs; in our game that means one cooldown per captain, however many gacha NPCs exist).
-- **Result:** a physical fruit (not equipped).
-- **Odds:** not published by the developers in the research (§4, §15.3). **Our odds are PROPOSED below.**
+### 3b. Odds — [G] proposal, [U] approval needed
+- Rarity: Common **45%** · Uncommon **25%** · Rare **14%** · Legendary **10%** · Mythical **6%**.
+- Fruit: uniform within the rarity.
 
-### 3b. Odds — PROPOSED, for approval
-
-Two steps, both public to players:
-
-| Step | Rule |
-|---|---|
-| 1. Rarity | Common **45%** · Uncommon **25%** · Rare **14%** · Legendary **10%** · Mythical **6%** |
-| 2. Fruit | Uniform within the rarity group |
-
-Per-fruit odds that follow from this:
-
-| Rarity | Fruits | Share per fruit |
+| Rarity | Fruits | Chance per fruit |
 |---|---|---|
-| Common | 7 | 6.43% each |
-| Uncommon | 6 | 4.17% each |
-| Rare | 4 | 3.50% each |
-| Legendary | 11 | 0.91% each |
-| Mythical | 14 | 0.43% each |
+| Common | 7 | 6.43% |
+| Uncommon | 6 | 4.17% |
+| Rare | 4 | 3.50% |
+| Legendary | 11 | 0.91% |
+| Mythical | 14 | 0.43% |
 
-The research gives a community estimate of about 0.3% for Mythical in natural spawns (§4, §15.3). Our 6% total is a design choice, not a research figure. **This needs approval.**
+The research gives only a community estimate of about 0.3% for Mythical spawns (§4, §15.3). Our 6% total for the Gacha is a design choice, and is not a research figure.
 
-### 3c. Separation of result and animation — FULLY SPECIFIED (task 4)
+### 3c. Physical-fruit decisions — [R] for Eat and Store, decided here
+- **Eat:** replaces the current fruit at once (§8). The old fruit is not returned.
+- **Store:** moves the fruit to inventory. One copy of each fruit by default (§8).
+- **Voluntary Drop: NOT implemented.** The research says stored fruits cannot be dropped (§8), and it does not describe a voluntary drop of an unstored fruit. Decision deferred. [U]
 
-- The fruit is drawn by `rollGacha()` **before** any animation is sent.
-- The animation (GIF/video, if WhatsApp accepts it — not yet verified) only displays the drawn fruit.
-- The roll takes an injected random source, so tests can control it. The animation code never touches the result.
-
-### 3d. Status in this stage
-
-- Gacha mechanics (level, price, cooldown, result separation) are implemented in code.
-- The roll is **locked** until the owner approves the roster **and** the odds. The lock is `GACHA.APPROVED = false`.
-- Inventory (eat / store) is **not** built yet, so the gacha cannot give a physical fruit to the player until the inventory exists.
-
-### 3e. The "Drop" choice needs a decision
-
-The research says stored fruits cannot be dropped, only eaten or traded (§8). It does not say whether an unstored fruit can be dropped voluntarily. The die-while-holding rule (§8) is a loss, not a choice. **Decision needed:** should a freshly rolled fruit have Eat / Store / Drop, or only Eat / Store? The research supports Eat and Store only.
+**Inventory is not built yet.** So the Gacha cannot yet give a fruit to a player. This is a dependency.
 
 ---
 
-## 4. Energy and cooldowns — PROPOSED, using the Phase 3 stat system
+## 4. Energy and cooldowns
 
-**FULLY SPECIFIED (§6):** energy is the Melee stat; a move fails with "Low energy! [n] energy required"; each move has its own cooldown.
+### 4a. Existing values — [R] Phase 3 and code
+- Energy max = `5 × (Melee + 19)`. Melee 1 gives 100 (`ENERGY_PER_MELEE_POINT`, `STAT_FORMULA_BASE`). Starting energy 100.
+- Energy is shown in the profile ("⚡ Energy 100"). **No code spends or regenerates energy yet.**
 
-**Existing Phase 3 values (in code):** `maxEnergy = 5 × (Melee + 19)`; starting energy 100 (`START_ENERGY`). Melee 1 gives 100 energy.
-
-**Proposed energy cost per move:**
-
-| Move | Energy cost | Turn cooldown (boss/contract turns) |
+### 4b. Costs — [G] proposal
+| Move | Energy | Cooldown (turns) |
 |---|---|---|
 | Z | 10 | 0 |
 | X | 20 | 1 |
@@ -175,128 +222,149 @@ The research says stored fruits cannot be dropped, only eaten or traded (§8). I
 | F | 15 | 1 |
 | Basic attack | 0 | 0 |
 
-**Energy regeneration (PROPOSED):** +10 energy every 10 minutes, capped at max energy. The research does not give regeneration, so this is a design value.
+### 4c. How cooldowns are set, consumed and reduced — [G] proposal, precise
 
-**Why turns, not timers (PROPOSED):** the research's cooldowns are real-time, but a chat bot acts in turns. A turn count keeps the same purpose (you cannot spam the strongest move) without needing a live clock in the middle of a fight.
+1. **Setting:** when a move is used, its cooldown is set to its turn value (table above). A move with cooldown 0 sets nothing.
+2. **Consuming:** a move can be used only when its cooldown is **0**. Using it sets the cooldown, which then holds it.
+3. **Reducing:** every cooldown of this captain goes down by **1 at the start of that captain's next turn** in the fight. A cooldown of 2 set on turn 5 is still 1 on turn 6 and 0 on turn 7, so it is usable again on turn 7.
+4. **Outside combat:** cooldowns do not tick. Nothing counts down when no fight is running. The fight ends and all cooldowns reset to 0 when the fight ends.
+5. **What "zero cooldown" means:** the move can be used again on the next turn with no wait. It does **not** mean the move costs nothing. Energy still applies. Z (cooldown 0) can be used every turn if energy allows.
 
-**Example with Melee 1 (100 energy):** Z ×10, or X ×5, or C ×3, or V ×2 before regeneration.
+**Worked example:** Captain with 100 energy uses C on turn 1 (energy 70, C cooldown 2). Turn 2: C cooldown 1, not usable. Turn 3: C cooldown 0, usable again. Z, with cooldown 0, is usable every turn in the meantime.
 
-**Open:** these numbers need owner approval. They are not implemented.
+### 4d. Energy regeneration — [U] options, NOT implemented
+The earlier proposal (+10 energy every 10 minutes, capped) leaves open how it interacts with combat turns. Three options:
 
----
-
-## 5. Natural spawns — shared group spawning (PROPOSED)
-
-**FULLY SPECIFIED (§4):** spawns every 60 minutes (45 minutes on weekends); random tree spot; despawns in about 20 minutes (the wiki mirror figure; the wiki page says 25, §15.2); rarity-weighted roll; spawn points differ by sea (25 / 28 / 34 in the research).
-
-**Proposed WhatsApp version:**
-1. **Timer:** a spawn is posted to the First Sea group every 60 minutes (45 on weekends, by UTC day). The post names a random **tree spot** from the sea's list.
-2. **Roll:** the fruit is drawn with the same rarity odds as the gacha (§3b) when the spawn is posted, not when someone taps.
-3. **Claiming (race-safe):** the post has a **Pick** button. The first valid tap claims it. The bot runs as one process (WHATSAPP_SETUP says one replica), so the claim check and write are handled one message at a time. A claimed spawn cannot be claimed again.
-4. **Expiry:** after 20 minutes the post is edited to "withered" and can no longer be claimed.
-5. **One claim per captain per spawn** (proposal). The research's cap of 2 per server lifetime (§4) is a private-server rule, so it does not apply here.
-6. **Claimed fruit** goes to the captain's inventory (not built yet — dependency).
-
-**Preserving the experience:** the research's spawns are a free, timed reward you chase across the map. The group post keeps the "something is out there now" feeling, and the race rule keeps it fair.
-
-**Open decisions:** the spawn point list per sea, and whether a spawn should mention the captain who claimed it.
-
-**Dependency:** spawns need the inventory and the group post (the group post exists).
-
----
-
-## 6. Death — DEFERRED
-
-**Research (§8):** dying while holding an unstored fruit loses it.
-
-**Our death system:** not defined in this game yet. No penalty is invented here. Fruit loss waits until death has a defined behaviour (what death means, what it costs, and whether it removes anything).
-
----
-
-## 7. Robux — NOT IMPLEMENTED
-
-No real-money purchase and no premium advantage. The research's Robux features (Permanent fruits, +1 Fruit Storage, −20% gacha, the Robux trade gap) have **no WhatsApp replacement proposed**, as requested. They are removed from scope.
-
-What this leaves:
-- **Permanent fruits:** not in scope.
-- **Storage:** one copy of each fruit by default (FULLY SPECIFIED §8). Extra copies have no paid route. Whether extra copies are allowed at all is a decision.
-- **Gacha discount:** none.
-- **Trade gap:** the 40% rule stands alone (§8). The Robux-raised gap is removed.
-
----
-
-## 8. Boss fights — PROPOSED adaptation
-
-**Research (§7):** bosses always bypass Elemental Reflex. Moves are the main combat tool.
-
-**Proposal:**
-1. A boss fight is a **turn-based round**. The captain picks one action each turn: a fruit move (if unlocked and affordable), or a basic attack.
-2. A move spends energy and sets its turn cooldown (§4).
-3. **Elemental Reflex does not apply** to bosses, as the research says. Elemental fruits fight bosses normally.
-4. **Gameplay purpose stays the same:** the strong moves (V, F) are still the expensive turns, and boss damage still comes from the fruit damage model, which is not built yet.
-5. **Boss respawn** and the one-boss-at-a-time rule stay as they are (Phase 1 and 3).
-
-**Not yet decided:** boss HP, boss damage, and the damage formula. The research has no full damage formula (§7), so these cannot be set from research. **Blocked until the damage model is designed.**
-
-**Current code:** fruit moves are blocked on bosses. This stays until the approval above.
-
----
-
-## 9. Trading — the trade limit, with the conflicting references
-
-**The research gives different trade windows in different places.**
-
-| Reference | Text | Where |
+| Option | Rule | Effect in combat |
 |---|---|---|
-| §4 table, Trading row | "5 trades per window [S109]" | §4 |
-| §8, Trading | "**5 trades per 8-hour window** (wiki also phrases it as "5 per day" — §15.5)" | §8 |
-| §15.5, Trade limit window | "The wiki states both "5 trades per 8 hours" and "5 per day (reset 11:59 PM UTC+8)" in the same page ⚠️ [S109]; historical limit was 4 before Update 17 Part 2." | §15.5 |
-| §14.7, Consolidated | "5 trades/window" (no length given) | §14 |
+| A. Time-based, always | +10 per 10 min, in and out of combat | A captain regains energy while a fight is slow. Long fights favour players who wait. |
+| B. Outside combat only | Regen pauses during a fight | Each fight is a fixed energy budget. Simple to reason about. |
+| C. Per turn | +N energy at the end of each turn | Regen is tied to turns, so it does not depend on real time. |
 
-**Recommendation: 5 trades per 8-hour window.** Reasons:
-- Both the §4 and §8 main text use a window, not a day.
-- §8 gives "8-hour" as the primary phrasing, with "per day" called a wiki alternative.
-- The "5 per day, reset 11:59 PM UTC+8" figure is a fixed-time reset, which is a different rule from a rolling window. It cannot be the same rule.
+**Recommendation:** option B. A fight has a fixed energy budget, and rest between fights refills it. It is the simplest rule to keep fair in a chat setting, and it matches the research's idea of energy as a resource that is spent in combat, not one that refills while fighting (§6). [G] Owner decides. [U]
 
-**Status:** the owner should confirm. Until then, trading is not built.
-
-**Dependency:** trading needs Second Sea (Level 700+) and inventory.
+**Not implemented.** No regeneration code is added until reviewed.
 
 ---
 
-## 10. Summary — what is what
+## 5. Natural spawns — shared First Sea group
 
-| Area | FULLY SPECIFIED (research) | PROPOSED (needs approval) | DEFERRED (dependency) |
-|---|---|---|---|
-| Roster | 22/11/9 split, rarity counts, no Beast common/rare | All 42 names, identities, moves, prices, mastery | — |
-| Dealer | ≥3 stock, 4 h restock, same for all, instant equip | Window anchor (UTC vs Lagos), selection method | Advanced dealer (Sea 3) |
-| Gacha | L50, price formula, 2 h cooldown, physical fruit | Odds (rarity 45/25/14/10/6), uniform within rarity | Inventory (eat/store) |
-| Spawns | 60/45 min, tree spots, ~20 min despawn | Group post, race-safe claim, one claim per captain | Sea spawn lists, inventory |
-| Energy | Melee = energy, "Low energy" message, per-move cooldown | Costs, turn cooldowns, regen | — |
-| Death | Lose unstored fruit | — | Death system not defined |
-| Robux | — | Removed, no replacement | — |
-| Boss | Bosses bypass Elemental Reflex | Turn-based boss moves | Damage model |
-| Trade | Second Sea, 4 items, 40% gap | 5 per 8 h (recommended) | Sea 2 and inventory |
+**[R] (§4):** spawns every 60 minutes (45 on weekends), at random tree spots, despawn about 20 minutes (the mirror figure, §15.2), and a rarity-weighted roll.
+
+**[G] Proposal:**
+1. **One spawn per cycle.** A post goes to the First Sea group each cycle (60 min, 45 min on weekends). The post names a random tree spot.
+2. **Roll at posting time,** using the §3b table. The fruit is decided when the post is made, not when someone taps.
+3. **First-valid-tap claiming.** The post has a **Pick** button. The first valid tap wins. The bot runs as one process (WHATSAPP_SETUP), so the claim check and write are handled one message at a time. A claimed post cannot be claimed again.
+4. **Expiry:** after 20 minutes the post changes to "withered" and cannot be claimed.
+
+### 5a. Meaning of "one claim per captain" — clarified
+- **Meaning:** each captain may claim **at most one spawn per spawn cycle**. Since there is one spawn per cycle, this means **at most one spawn fruit per captain per cycle.**
+- **Reset period:** the count resets when the **next spawn cycle is posted** (every 60 min, or 45 min on weekends). It is not a daily limit.
+- **Why not a daily limit:** a daily limit is a different rule and is not in the research. The research's only cap is 2 fruits per private server lifetime (§4), which is a private-server rule with no WhatsApp equivalent.
+- **[U]** The owner confirms the per-cycle reading and whether the cap should be per cycle or removed.
+
+### 5b. Preserving the original experience — [G]
+The research's spawns are a free, timed reward that players chase around the map. The shared group post keeps the "something is out there now" feeling. The first-tap rule keeps the race fair in a chat.
+
+**[C] Dependencies:** spawns need inventory (not built) and the First Sea group post (exists). Spawn points per sea (25 / 28 / 34 in §4) wait for later seas.
 
 ---
 
-## 11. Currency scale — decision needed
-
-The gacha price formula is from the research, in Beli: at level 50 it is 32,350. Our captain starts with $100 and a Cutlass costs $1,000 (`RULES.CUTLASS_PRICE`). At our current prices, a Mythical fruit ($25,000–150,000) would take far longer to earn than the research intends.
-
-**Options:** keep the formula and the prices and accept long grinds, or scale all fruit prices and the gacha formula together to our economy. This changes balance, so it needs owner approval. The formula itself is implemented exactly as the research gives it.
+## 6. Death — [U] deferred
+**[R] (§8):** dying while holding an unstored fruit loses it.
+**Our death system** is not defined. No penalty is invented here. Fruit loss waits for a defined death behaviour.
 
 ---
 
-## 12. Approval requested
+## 7. Robux — [R] out of scope
+No real-money purchase and no premium advantage. The research's Robux features (Permanent fruits, +1 Fruit Storage, the −20% gacha, and the Robux trade gap) have **no WhatsApp replacement** in this proposal, as requested. The 40% trade rule stands alone (§8).
 
-1. Approve or change the roster (§1), including the identities, moves, prices and mastery thresholds.
-2. Approve the dealer method and the UTC or Lagos window choice (§2).
-3. Approve the gacha odds (§3b), and the Drop question (§3e).
-4. Approve the energy and cooldown values (§4).
-5. Approve the spawn design (§5).
-6. Approve the boss adaptation (§8).
-7. Confirm the trade window (§9): recommended 5 per 8 hours.
-8. Decide the currency scale (§11).
+---
 
-Once approved, the roster and odds are written into the code and `GACHA.APPROVED` can be set to true.
+## 8. Bosses — [G] deferred
+**[G]** Boss fruit combat is deferred until it can use the shared combat damage model. No separate boss combat system is proposed.
+- **[R] (§7):** bosses always bypass Elemental Reflex. This is a fixed research rule.
+- **[C]** Fruit moves are blocked on bosses in the current code. This stays until the shared damage model exists.
+- **[U]** The research has no damage formula that we can use directly (§7), so boss damage cannot be set yet.
+
+---
+
+## 9. Trading — [R] conflicting references, [G] recommendation
+
+### 9a. The conflicting research references (exact)
+| # | Location | Exact text |
+|---|---|---|
+| 1 | §4, acquisition table, Trading row | "5 trades per window [S109]" |
+| 2 | §8, Trading | "**5 trades per 8-hour window** (wiki also phrases it as "5 per day" — §15.5)" |
+| 3 | §14, item 7 | "5 trades/window" (no length given) |
+| 4 | §15, item 5 | "The wiki states both "5 trades per 8 hours" and "5 per day (reset 11:59 PM UTC+8)" in the same page ⚠️ [S109]; historical limit was 4 before Update 17 Part 2." |
+
+### 9b. Recommendation — [G], owner decides
+**Five trades per rolling eight-hour window.**
+
+- **[R]** The main text (§4, §8) uses a window of eight hours, not a day. "5 per day" appears only as a wiki alternative (§15.5).
+- **[G] "Rolling"** is our reading. The research does not say rolling. It gives a fixed-time reset only for the "per day" phrasing (11:59 PM UTC+8).
+- **Why not the daily reset:** a daily reset is a fixed clock time. It is a different rule from a window that moves with each trade. The research's wording is "window", which fits rolling better.
+- **[U]** Owner confirms the window length and whether it is rolling.
+
+**[C] Dependencies:** trading needs Second Sea (Level 700+) and inventory. Not built.
+
+---
+
+## 10. Decision register
+
+### 10a. Supported by research [R] — fully specified
+- Roster split 22 / 11 / 9, and rarity counts 7 / 6 / 4 / 11 / 14.
+- No Beast fruit is Common or Rare.
+- Rarity price bands for Uncommon and above (250k–15M).
+- Dealer: at least 3 stock, 4-hour restock, identical for all captains, instant equip.
+- Gacha: Level 50, price formula, 2-hour cooldown, physical fruit.
+- Energy is the Melee stat, "Low energy" message, per-move cooldown.
+- Eat replaces the current fruit; the old one is not returned. Store is separate from Eat.
+- Bosses bypass Elemental Reflex.
+- Start $100 and Cutlass $1,000 (Phase 1).
+
+### 10b. Original Grand Seas proposals [G]
+- All 42 fruit names, identities, moves and per-fruit prices within the research bands (the Common band is ours).
+- Mastery thresholds per rarity; V caps at 300.
+- Gacha and dealer odds (45 / 25 / 14 / 10 / 6), uniform within rarity.
+- Dealer window times in WAT; window hash seeding; 3 picks without replacement.
+- Energy costs and turn cooldowns; cooldown counting rules; zero-cooldown meaning.
+- Spawn design: one per cycle, first-valid-tap, 20-minute expiry, one claim per captain per cycle.
+- Trade window reading as rolling.
+
+### 10c. Unresolved — owner decision [U]
+1. **Economy scale:** keep research prices (recommended, no change now) and accept that fruits are out of reach until later income exists, or change the economy later.
+2. **Display name:** "Beli" or "$".
+3. **Common price band** (proposed 5,000–25,000).
+4. **Gacha and dealer odds** (proposed table).
+5. **Regular dealer weights** (proposed: same as gacha).
+6. **Energy regeneration:** option A, B or C (recommended B).
+7. **Spawn cap:** keep one claim per captain per cycle, or remove.
+8. **Trade window:** 5 per rolling 8 hours (recommended), or a daily reset.
+9. **Voluntary Drop:** not implemented; keep deferred.
+10. **Death rule:** deferred until death is defined.
+11. **Boss fruit combat:** deferred until the damage model exists.
+12. **Whether to approve the roster names and identities.**
+
+### 10d. Conflicts with existing Phase 1–3 systems [C]
+- **Phase 1 says the Blox Fruit stat opens on eating a fruit** ("Blox Fruit opens on eating a fruit", Phase 1 starter facts). Our code still shows the Fruit row as "Not in this version" (`statRows`). This is a real conflict. The fix waits for the damage model.
+- **Phase 1 lists the Blox Fruit Dealer as a starter NPC.** This matches our placement on the starter islands.
+- **Phase 3 `!respec` price (500 Beli) is a placeholder.** It sits in the same economy as the fruit prices. It should be set when the economy is decided (§0.4).
+- **Phase 3 sword and fruit mastery caps (600).** The fruit mastery cap uses the same 600. Consistent.
+- **Phase 3 energy formula** is the existing `maxEnergy`. Our energy costs are designed against it.
+- **Phase 1 contract money** is the source of all current income. The fruit economy depends on it (§0.4).
+
+---
+
+## 11. Approval requested
+1. Economy: keep research prices and accept the blocked state until later income exists, or change the economy (§0.4, 10c-1).
+2. Roster: approve or change the 42 identities, moves and prices (§1).
+3. Dealer: approve the method and WAT times (§2).
+4. Gacha odds and the dealer weights (§3b, 10c-4, 10c-5).
+5. Energy costs and the regeneration option (§4, 10c-6).
+6. Spawn cap reading (§5a, 10c-7).
+7. Trade window (§9b, 10c-8).
+8. Voluntary Drop, death and boss decisions (10c-9 to 10c-11).
+
+**Nothing is implemented beyond the locked gacha mechanics. Waiting for owner approval.**
