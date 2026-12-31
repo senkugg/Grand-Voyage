@@ -49,6 +49,7 @@ test('travel: a boat is needed, a charted island is sailed to, arrival after the
   say(game, 'u1', '!island');
   pick(game, 'u1', 'npc:boat');
   pick(game, 'u1', 'travel');
+  setup(game, 'u1', { level: 10 });   // Verdant Reach is for Lv 10+
   assert.match(text([pick(game, 'u1', 'go:jungle')]), /Sailing to Verdant Reach/);
   assert.equal(game.state.players.u1.location, 'pirate_start', 'still at sea');
   assert.equal(game.tick().length, 0, 'no arrival before the timer');
