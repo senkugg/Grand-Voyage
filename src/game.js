@@ -97,6 +97,8 @@ export function createGame({ store, clock = () => Date.now(), env = {}, config =
         target.buttons = buttons;
         // Map screens carry the captain's own chart (rendered by the platform layer).
         if (p.menu.kind === 'map') target.mapView = mapView(p);
+        // Dealer screens carry the island's art, so a shop reads as part of the place.
+        else if (p.menu.kind === 'npc' && !target.image) target.image = `islands/${p.location}`;
       }
       else if (groupMode && seaJid()) outs.push(toGroup({ ...dm(id, renderMenu(p.menu.header || '', p.menu.options)) }, p));
       else outs.push(dm(id, renderMenu(p.menu.header || '', p.menu.options)));

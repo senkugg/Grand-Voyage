@@ -40,3 +40,14 @@ test('the compass speaks at a level-up only when the next island changes', () =>
   p.exp = expToNextLevel(3) - 1;
   assert.doesNotMatch(huntOnce(game, 'u1'), /🧭 Compass:/);  // same island: silent
 });
+
+test('dealer screens carry the island art and tappable buttons', () => {
+  const { game } = makeGame({});
+  register(game, 'u1', '1');
+  say(game, 'u1', '!island');
+  const outs = [pick(game, 'u1', 'npc:sword')].flat();
+  const dm = outs.find((o) => o && o.channel === 'dm' && o.to === 'u1' && o.buttons);
+  assert.ok(dm, 'dealer greeting is a dm with buttons');
+  assert.equal(dm.image, `islands/${game.state.players.u1.location}`);
+  assert.ok(dm.buttons.some((b) => b.id === 'menu:npc:sword:browse'));
+});
