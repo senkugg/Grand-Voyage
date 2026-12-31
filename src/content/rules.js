@@ -50,6 +50,14 @@ export const RULES = {
   // Our choice (owner delegated): 50 levels below the enemy, EXP from the kill halved. PLACEHOLDERS, owner may change.
   LOW_LEVEL_EXP_THRESHOLD: 50,
   LOW_LEVEL_EXP_FACTOR: 0.5,
+  // Grind (Hunt all): time to clear a whole contract on one island, in minutes. Owner: about 2 min on the first island.
+  // Later islands take longer. PLACEHOLDER values (owner to confirm). No energy cost in this version.
+  GRIND_MINUTES_BY_ISLAND: {
+    pirate_start: 2, marine_start: 2, jungle: 3, pirate_village: 4, desert: 5, frozen_village: 6,
+    marine_fortress: 7, skylands: 8, prison: 9, colosseum: 10, magma_village: 11, underwater_city: 12,
+    upper_skylands: 13, fountain_city: 14,
+  },
+  GRIND_MINUTES_DEFAULT: 2,
   CUTLASS_PRICE: 1000,        // a Cutlass unlocks the Sword stat row (Sword row gating: research §B.5 "presumably")
 
   // Research: Phase 1 §B.6 — free Dinghy at the Boat Dealer.

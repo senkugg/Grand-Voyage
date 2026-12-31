@@ -15,6 +15,7 @@ export function canTravel(p, to) {
   if (dest.sea !== 1 || !p.unlockedSeas.includes(dest.sea)) return { ok: false, reason: 'That sea is locked.' };
   if (to === p.location) return { ok: false, reason: 'You are already here.' };
   if (p.travel) return { ok: false, reason: 'You are already sailing. Wait for arrival.' };
+  if (p.grind) return { ok: false, reason: 'You are grinding. Stop the grind before you sail.' };
   if (!knownDestinations(p).includes(to)) return { ok: false, reason: 'Those waters are not charted yet. Sail to a known destination to discover more.' };
   if (dest.requiresVisited && !p.visited.includes(dest.requiresVisited)) {
     return { ok: false, reason: `Route blocked. Visit ${islandName(dest.requiresVisited)} first.` };
